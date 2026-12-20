@@ -5,6 +5,8 @@ export interface Photo {
   uri: string;
   base64: string;
   mediaType: 'image/jpeg';
+  width?: number;
+  height?: number;
 }
 
 /** Сделать или выбрать фото, уменьшить до 1400 px и сжать в JPEG. Фото остаётся только в памяти экрана. */
@@ -26,7 +28,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<{ photo?:
     const img = await ctx.renderAsync();
     const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.82, base64: true });
     if (!out.base64) return { error: 'Не удалось прочитать фото.' };
-    return { photo: { uri: out.uri, base64: out.base64, mediaType: 'image/jpeg' } };
+    return { photo: { uri: out.uri, base64: out.base64, mediaType: 'image/jpeg', width: img.width, height: img.height } };
   } catch (e) {
     return { error: `Не удалось получить фото: ${e instanceof Error ? e.message : String(e)}` };
   }

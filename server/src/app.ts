@@ -3,8 +3,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Config } from './config.js';
 import { RefusedError, UpstreamError, type AiEngine, type GenRequest, type Task } from './ai.js';
 import { AuthGuard, RateLimiter, type LimitState } from './limits.js';
-import { SYSTEM, normalizeOuija, renderContext } from './prompts.js';
-import { BadRequest, cleanText, parseChat, parseContext, parseFacts, parseImage } from './validate.js';
+import { SYSTEM, normalizeOuija, renderContext, renderHome, renderPair } from './prompts.js';
+import { BadRequest, cleanText, parseChat, parseContext, parseFacts, parseHomeContext, parseImage, parsePairContext } from './validate.js';
 
 export const VERSION = '1.0.0';
 
@@ -106,7 +106,39 @@ export function createHandler({ config, engine, now = Date.now, log = (l) => con
   }
 
   /** Собрать запрос к ИИ по маршруту; ошибки данных — до списания лимита */
-  function build(task: Task, body: Record<string, unknown>): { gen: GenRequest; post?: (t: string) => Record<string, unknown> } {
+  function build(task: Task, body: Record<string, unknown>, withPlan = false): { gen: GenRequest; post?: (t: string) => Record<string, unknown> } {
+    if (task === 'pair') {
+      const pc = parsePairContext(body.context);
+      return {
+        gen: { task, system: SYSTEM.pair, context: renderPair(pc), messages: [{ role: 'user', content: `Составь портрет пары: ${pc.names[0]} и ${pc.names[1]}.` }] },
+      };
+    }
+    if (task === 'home') {
+      const hc = parseHomeContext(body.context);
+      const ask = `Сделай разбор помещения (${hc.kind}).`;
+      if (!withPlan) {
+        if (body.image != null) throw new BadRequest('Фото плана отправляется на маршрут /v1/home-plan.');
+        return { gen: { task, system: SYSTEM.home, context: renderHome(hc), messages: [{ role: 'user', content: ask }] } };
+      }
+      const img = parseImage(body.image, 'план');
+      return {
+        gen: {
+          task,
+          system: SYSTEM.home,
+          context: renderHome(hc),
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: 'Фото плана помещения (сетка 3×3 в расчёте наложена на него пользователем):' },
+                { type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } },
+                { type: 'text', text: ask },
+              ],
+            },
+          ],
+        },
+      };
+    }
     if (task === 'ouija') {
       const question = cleanText(body.question, 300, 'вопрос');
       let context = '<карта>нет данных</карта>';
@@ -180,14 +212,14 @@ export function createHandler({ config, engine, now = Date.now, log = (l) => con
     };
   }
 
-  async function runTask(task: Task, req: IncomingMessage, res: ServerResponse, url: URL) {
+  async function runTask(task: Task, req: IncomingMessage, res: ServerResponse, url: URL, withPlan = false) {
     authorize(req);
     if (!config.aiConfigured || !engine) {
       throw new HttpError(503, 'ai_unavailable', 'На сервере не настроен ключ ИИ — приложение работает в демо-режиме.');
     }
-    const body = await readJson(req, task === 'palm' ? PALM_BODY : SMALL_BODY);
-    const { gen, post } = build(task, body);
-    // Тело больше не нужно: для ладони там были фото
+    const body = await readJson(req, task === 'palm' || withPlan ? PALM_BODY : SMALL_BODY);
+    const { gen, post } = build(task, body, withPlan);
+    // Тело больше не нужно: для ладони и плана там были фото
     for (const k of Object.keys(body)) delete body[k];
 
     const key = 'code';
@@ -278,9 +310,10 @@ export function createHandler({ config, engine, now = Date.now, log = (l) => con
         send(res, 200, out);
         return;
       }
-      const m = /^\/v1\/(portrait|chat|day|palm|ouija)$/.exec(url.pathname);
+      const m = /^\/v1\/(portrait|chat|day|palm|ouija|pair|home|home-plan)$/.exec(url.pathname);
       if (m && req.method === 'POST') {
-        await runTask(m[1] as Task, req, res, url);
+        if (m[1] === 'home-plan') await runTask('home', req, res, url, true);
+        else await runTask(m[1] as Task, req, res, url);
         return;
       }
       throw new HttpError(404, 'not_found', 'Нет такого адреса.');

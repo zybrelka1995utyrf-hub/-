@@ -91,3 +91,45 @@ export function parseImage(v: unknown, label: string): PalmImage {
   if (!B64.test(data)) throw new BadRequest(`Фото «${label}» повреждено.`);
   return { mediaType, data };
 }
+
+export interface Section {
+  title: string;
+  facts: string[];
+}
+export interface PairContext {
+  names: [string, string];
+  relation: string;
+  sections: Section[];
+}
+export interface HomeContext {
+  kind: string;
+  residents: string[];
+  sections: Section[];
+}
+
+function parseSections(v: unknown, what: string): Section[] {
+  if (!Array.isArray(v) || v.length === 0) throw new BadRequest(`Нет данных расчёта: ${what}.`);
+  if (v.length > 30) throw new BadRequest(`Слишком много разделов: ${what}.`);
+  return v.map((s, i) => {
+    if (!isObj(s)) throw new BadRequest(`Раздел №${i + 1} записан неверно.`);
+    const title = cleanText(s.title, 80, 'название раздела');
+    if (!Array.isArray(s.facts)) throw new BadRequest(`В разделе «${title}» нет списка фактов.`);
+    if (s.facts.length > 40) throw new BadRequest(`В разделе «${title}» слишком много фактов.`);
+    return { title, facts: s.facts.map((f) => cleanText(f, 600, 'факт')).filter(Boolean) };
+  });
+}
+
+export function parsePairContext(v: unknown): PairContext {
+  if (!isObj(v)) throw new BadRequest('Нет данных пары (context).');
+  if (!Array.isArray(v.names) || v.names.length !== 2) throw new BadRequest('Нужны два имени.');
+  const names = [cleanText(v.names[0], 44, 'имя'), cleanText(v.names[1], 44, 'имя')] as [string, string];
+  const relation = cleanText(v.relation, 40, 'тип отношений');
+  return { names, relation, sections: parseSections(v.sections, 'совместимость') };
+}
+
+export function parseHomeContext(v: unknown): HomeContext {
+  if (!isObj(v)) throw new BadRequest('Нет данных помещения (context).');
+  const kind = cleanText(v.kind, 40, 'тип помещения');
+  const residents = Array.isArray(v.residents) ? v.residents.slice(0, 12).map((r) => cleanText(r, 40, 'имя жильца')) : [];
+  return { kind, residents, sections: parseSections(v.sections, 'фэн-шуй') };
+}

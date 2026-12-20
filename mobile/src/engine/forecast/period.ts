@@ -21,7 +21,7 @@ export const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0))
 /** День недели: 0 — понедельник */
 export const weekday = (d: YMD) => (new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay() + 6) % 7;
 
-function cacheFor(from: YMD, to: YMD, place: ForecastPlace) {
+export function cacheFor(from: YMD, to: YMD, place: ForecastPlace) {
   return new LunarCache(middayUtc(from, place), new Date(middayUtc(to, place).getTime() + 86400_000), place.lat, place.lon);
 }
 

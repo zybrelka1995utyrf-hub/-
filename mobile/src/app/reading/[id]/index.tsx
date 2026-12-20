@@ -86,6 +86,8 @@ export default function ReadingScreen() {
       {/* Прогноз */}
       <Button title="Прогноз: день, неделя, месяц, год" icon="☽" onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: profile.id } })} />
 
+      <Button title="Совместимость с другим человеком" icon="♡" variant="ghost" onPress={() => router.push({ pathname: '/pairs/new', params: { a: profile.id } })} />
+
       {/* ИИ */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {(

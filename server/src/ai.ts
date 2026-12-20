@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Config } from './config.js';
 
-export type Task = 'portrait' | 'chat' | 'day' | 'palm' | 'ouija';
+export type Task = 'portrait' | 'chat' | 'day' | 'palm' | 'ouija' | 'pair' | 'home';
 
 export interface GenRequest {
   task: Task;
@@ -38,6 +38,8 @@ export interface AiEngine {
 const TASK: Record<Task, { maxTokens: number; effort: 'low' | 'medium' | 'high' }> = {
   portrait: { maxTokens: 32000, effort: 'medium' },
   palm: { maxTokens: 24000, effort: 'medium' },
+  pair: { maxTokens: 24000, effort: 'medium' },
+  home: { maxTokens: 24000, effort: 'medium' },
   chat: { maxTokens: 8000, effort: 'low' },
   day: { maxTokens: 6000, effort: 'low' },
   ouija: { maxTokens: 3000, effort: 'low' },

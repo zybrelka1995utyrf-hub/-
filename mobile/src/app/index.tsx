@@ -14,12 +14,97 @@ import { dayForecast } from '@/engine/forecast';
 import { SPHERES } from '@/engine/data/forecast';
 import { forecastPlaceFor, todayYMD } from '@/lib/forecastPlace';
 import { ScoreRing, scoreColor } from '@/components/forecast/common';
+import { computeCompat, RELATIONS as PAIR_RELATIONS } from '@/engine/compat';
+import { SPACE_KINDS, usePairs, type Pair, type Space } from '@/storage/pairs';
 
 const SYSTEMS_PREVIEW = ['Астрология', 'Джйотиш', 'Нумерология', 'Матрица судьбы', 'Китайский гороскоп', 'Ба Цзы', 'Фэн-шуй', 'Каббала', 'Дизайн человека', 'Цолькин', 'Девять звёзд Ки', 'Ло Шу'];
 
-const SOON = [
-  { icon: '♡', title: 'Совместимость и фэн-шуй дома', text: 'пары и планировка жилья', stage: 'этап 5' },
-];
+function PairCard({ pair }: { pair: Pair }) {
+  const { resolve } = usePairs();
+  const a = resolve(pair.a);
+  const b = resolve(pair.b);
+  const rel = PAIR_RELATIONS[pair.relation];
+  const { value } = useDeferredCompute(`${pair.id}:${pair.updatedAt}:${JSON.stringify(a)}:${JSON.stringify(b)}`, () =>
+    a && b ? computeCompat(computeReading(a), computeReading(b), pair.relation) : null,
+  );
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/pairs/[id]', params: { id: pair.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`Пара: ${a?.firstName} и ${b?.firstName}`}
+      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: C.borderStrong, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+          {value ? <Text style={{ color: scoreColor(value.index), fontSize: 18, fontWeight: '800' }}>{value.index}</Text> : <Text style={{ color: C.goldLight, fontSize: 22 }}>{rel.icon}</Text>}
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }} numberOfLines={1}>
+            {a?.firstName} и {b?.firstName}
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 13 }}>
+            {rel.icon} {rel.label}
+            {value ? ` · ${value.label}` : ''}
+          </Text>
+        </View>
+        <Text style={{ color: C.gold, fontSize: 20 }}>›</Text>
+      </Card>
+    </Pressable>
+  );
+}
+
+function SpaceCard({ space }: { space: Space }) {
+  const kind = SPACE_KINDS.find((k) => k.key === space.kind)!;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/spaces/[id]', params: { id: space.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`Помещение: ${space.name}`}
+      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: C.borderStrong, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: C.goldLight, fontSize: 22 }}>{kind.icon}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }} numberOfLines={1}>
+            {space.name}
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 13 }} numberOfLines={1}>
+            {kind.label}
+            {space.facingDeg != null ? ` · фасад ${space.facingDeg}°` : ' · ориентация не указана'}
+          </Text>
+        </View>
+        <Text style={{ color: C.gold, fontSize: 20 }}>›</Text>
+      </Card>
+    </Pressable>
+  );
+}
+
+function Section({ title, add, addLabel, empty, emptyText, children }: { title: string; add: () => void; addLabel: string; empty: boolean; emptyText: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 10, marginTop: 6 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Eyebrow>{title}</Eyebrow>
+        <Pressable onPress={add} hitSlop={8} accessibilityRole="button" accessibilityLabel={addLabel}>
+          <Text style={{ color: C.gold, fontWeight: '700' }}>＋ Добавить</Text>
+        </Pressable>
+      </Row>
+      {empty ? (
+        <Pressable onPress={add} accessibilityRole="button">
+          <Card style={{ gap: 6 }}>
+            <P small muted>
+              {emptyText}
+            </P>
+            <Text style={{ color: C.gold, fontWeight: '700' }}>{addLabel} ›</Text>
+          </Card>
+        </Pressable>
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
 
 function TodayCard({ p }: { p: Profile }) {
   const { settings } = useSettings();
@@ -113,6 +198,7 @@ function ProfileCard({ p }: { p: Profile }) {
 export default function Home() {
   const { profiles, ready, disclaimerSeen, markDisclaimerSeen } = useProfiles();
   const self = profiles.find((p) => p.relation === 'self');
+  const { pairs, spaces } = usePairs();
   return (
     <Screen>
       <Stack.Screen
@@ -180,6 +266,33 @@ export default function Home() {
         </View>
       )}
 
+      {ready && profiles.length > 0 && (
+        <>
+          <Section
+            title="Пары"
+            add={() => router.push('/pairs/new')}
+            addLabel="Сравнить двух людей"
+            empty={pairs.length === 0}
+            emptyText="Совместимость двух людей по всем двенадцати системам: любовь, дружба, работа или родитель и ребёнок."
+          >
+            {pairs.map((p) => (
+              <PairCard key={p.id} pair={p} />
+            ))}
+          </Section>
+          <Section
+            title="Фэн-шуй дома"
+            add={() => router.push('/spaces/edit')}
+            addLabel="Добавить помещение"
+            empty={spaces.length === 0}
+            emptyText="Летящие звёзды, Восемь дворцов и Ба Гуа для вашей квартиры, дома или офиса — по плану и компасу."
+          >
+            {spaces.map((s) => (
+              <SpaceCard key={s.id} space={s} />
+            ))}
+          </Section>
+        </>
+      )}
+
       <Pressable onPress={() => router.push('/ouija')} accessibilityRole="button" accessibilityLabel="Доска Уиджа" style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginTop: 6 })}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderColor: 'rgba(154,127,245,0.45)' }}>
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -193,17 +306,6 @@ export default function Home() {
         </Card>
       </Pressable>
 
-      <Eyebrow style={{ marginTop: 10 }}>Скоро в приложении</Eyebrow>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {SOON.map((s) => (
-          <Card key={s.title} style={{ width: '48%', flexGrow: 1, gap: 4, opacity: 0.75 }}>
-            <Text style={{ color: C.gold, fontSize: 22 }}>{s.icon}</Text>
-            <Text style={{ color: C.text, fontWeight: '700', fontSize: 15 }}>{s.title}</Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>{s.text}</Text>
-            <Text style={{ color: C.violet, fontSize: 11, fontWeight: '700', marginTop: 4 }}>{s.stage.toUpperCase()}</Text>
-          </Card>
-        ))}
-      </View>
       <Disclaimer />
     </Screen>
   );

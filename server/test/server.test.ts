@@ -311,3 +311,56 @@ test('RateLimiter и AuthGuard на подставных часах', () => {
   t += 1001;
   assert.equal(g.blocked('ip'), 0);
 });
+
+const PAIR = {
+  names: ['Анна', 'Борис'],
+  relation: 'Любовь и брак',
+  sections: [
+    { title: 'Индекс', facts: ['68/100 — Сильный союз'] },
+    { title: 'Астрология', facts: ['Солнце в гармонии с Луной'] },
+  ],
+};
+const HOME = {
+  kind: 'Квартира',
+  residents: ['Анна'],
+  sections: [{ title: 'Летящие звёзды', facts: ['Период 8, фасад — юг'] }],
+};
+
+test('пара и дом: свои инструкции и данные; фото плана — только на /v1/home-plan', async () => {
+  const eng = new FakeEngine();
+  const logs: string[] = [];
+  const s = await start(makeConfig(), eng, logs);
+  try {
+    let r = await post(s.base, '/v1/pair', { context: PAIR });
+    assert.equal(r.status, 200);
+    assert.match(eng.calls[0].system, /портрет пары/);
+    assert.match(eng.calls[0].context, /Пара: Анна и Борис/);
+    assert.match(eng.calls[0].context, /Сильный союз/);
+
+    r = await post(s.base, '/v1/pair', { context: { ...PAIR, names: ['Анна'] } });
+    assert.equal(r.status, 400);
+
+    r = await post(s.base, '/v1/home', { context: HOME });
+    assert.equal(r.status, 200);
+    assert.match(eng.calls[1].system, /фэн-шуй/);
+    assert.match(eng.calls[1].context, /Жильцы: Анна/);
+    assert.equal(typeof eng.calls[1].messages[0].content, 'string');
+
+    const plan = fakeImage('P');
+    r = await post(s.base, '/v1/home', { context: HOME, image: { mediaType: 'image/jpeg', data: plan } });
+    assert.equal(r.status, 400, 'обычный маршрут не принимает фото');
+    r = await post(s.base, '/v1/home-plan', { context: HOME });
+    assert.equal(r.status, 400, 'без фото — ошибка');
+    r = await post(s.base, '/v1/home-plan?stream=1', { context: HOME, image: { mediaType: 'image/jpeg', data: plan } });
+    assert.equal(r.status, 200);
+    const text = await r.text();
+    assert.match(text, /"type":"done"/);
+    const content = eng.calls[2].messages[0].content as { type: string; source?: { data: string } }[];
+    assert.equal(content.filter((b) => b.type === 'image')[0].source!.data, plan);
+    assert.equal(eng.calls.length, 3);
+    await new Promise((res) => setTimeout(res, 20));
+    for (const l of logs) assert.ok(!l.includes(plan.slice(0, 50)) && !l.includes('Борис'), 'фото и имена не попадают в журнал');
+  } finally {
+    await s.close();
+  }
+});

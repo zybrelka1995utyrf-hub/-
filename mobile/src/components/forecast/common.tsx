@@ -57,11 +57,11 @@ export function ScoreRing({ value, size = 120, label }: { value: number; size?: 
 }
 
 /** Горизонтальная шкала сферы */
-export function SphereBar({ icon, label, value }: { icon: string; label: string; value: number }) {
+export function SphereBar({ icon, label, value, labelWidth = 74 }: { icon: string; label: string; value: number; labelWidth?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Text style={{ color: C.gold, width: 18, textAlign: 'center' }}>{icon}</Text>
-      <Text style={{ color: C.text, width: 74, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: C.text, width: labelWidth, fontSize: 14 }}>{label}</Text>
       <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
         <View style={{ width: `${value}%`, height: '100%', borderRadius: 4, backgroundColor: scoreColor(value) }} />
       </View>
