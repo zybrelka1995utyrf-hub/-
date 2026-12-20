@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { Accordion, Card, Chip, Disclaimer, Eyebrow, H1, P, Row, Screen, SectionTitle } from '@/components/ui';
+import { Accordion, Button, Card, Chip, Disclaimer, Eyebrow, H1, P, Row, Screen, SectionTitle } from '@/components/ui';
 import { Radar } from '@/components/charts/Radar';
 import { Bars, StackBar } from '@/components/charts/Bars';
 import { NatalWheel } from '@/components/charts/NatalWheel';
@@ -78,6 +78,9 @@ export default function ReadingScreen() {
           <Chip label={TYPES[hd.type].name} tone="violet" />
         </Row>
       </Card>
+
+      {/* Прогноз */}
+      <Button title="Прогноз: день, неделя, месяц, год" icon="☽" onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: profile.id } })} />
 
       {/* Портрет */}
       <Card style={{ gap: 10 }}>

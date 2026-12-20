@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Button, Card, Chip, Disclaimer, Eyebrow, H1, H2, P, Row, Screen } from '@/components/ui';
 import { RELATIONS, useProfiles, type Profile } from '@/storage/profiles';
 import { planetLongitude, signOf } from '@/engine/astro';
@@ -7,15 +7,72 @@ import { SIGNS } from '@/engine/data/signs';
 import { birthUtc } from '@/engine/util';
 import { formatDateShort, fullName } from '@/lib/format';
 import { C, F } from '@/theme';
+import { useSettings } from '@/storage/settings';
+import { useDeferredCompute } from '@/hooks/useDeferred';
+import { computeReading } from '@/engine/synthesis';
+import { dayForecast } from '@/engine/forecast';
+import { SPHERES } from '@/engine/data/forecast';
+import { forecastPlaceFor, todayYMD } from '@/lib/forecastPlace';
+import { ScoreRing, scoreColor } from '@/components/forecast/common';
 
 const SYSTEMS_PREVIEW = ['Астрология', 'Нумерология', 'Матрица судьбы', 'Китайский гороскоп', 'Ба Цзы', 'Фэн-шуй', 'Каббала', 'Дизайн человека'];
 
 const SOON = [
-  { icon: '🂠', title: 'Таро, руны, И-Цзин', text: 'интерактивные расклады', stage: 'этап 2' },
-  { icon: '◎', title: 'Доска Уиджа', text: 'спиритический сеанс', stage: 'этап 2' },
-  { icon: '✧', title: 'ИИ-синтез и ладонь', text: 'глубокий разбор нейросетью', stage: 'этап 3' },
-  { icon: '♡', title: 'Совместимость и прогнозы', text: 'пары, транзиты, фэн-шуй дома', stage: 'этап 4' },
+  { icon: 'ॐ', title: 'Ведическая астрология', text: 'Джйотиш, накшатры, даши', stage: 'этап 3' },
+  { icon: '◈', title: 'Цолькин, Девять звёзд Ки, Ло Шу', text: 'календарь майя и числовые квадраты', stage: 'этап 3' },
+  { icon: '✧', title: 'ИИ-синтез, ладонь, Уиджа', text: 'разбор нейросетью и по фото ладони', stage: 'этап 4' },
+  { icon: '♡', title: 'Совместимость и фэн-шуй дома', text: 'пары и планировка жилья', stage: 'этап 5' },
 ];
+
+function TodayCard({ p }: { p: Profile }) {
+  const { settings } = useSettings();
+  const today = todayYMD();
+  const key = `${p.id}:${p.updatedAt}:${settings.forecastCity?.name}:${today.y}-${today.m}-${today.d}`;
+  const { value: f } = useDeferredCompute(key, () => dayForecast(computeReading(p.birth), today, forecastPlaceFor(p.birth, settings.forecastCity)));
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: p.id } })}
+      accessibilityRole="button"
+      accessibilityLabel="Открыть прогноз на сегодня"
+      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Card strong style={{ gap: 12 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Eyebrow style={{ flex: 1 }}>Ваш день · {formatToday()}</Eyebrow>
+          <Text style={{ color: C.gold, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>Прогноз →</Text>
+        </Row>
+        {f ? (
+          <Row gap={16} style={{ alignItems: 'center' }}>
+            <ScoreRing value={f.overall} size={86} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: C.goldLight, fontSize: 19, fontWeight: '700' }}>{f.label}</Text>
+              <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{f.short}</Text>
+              <Text style={{ color: C.muted, fontSize: 12 }}>
+                ☽ {f.moon.phase.name} · Луна в знаке {SIGNS[f.moon.sign].name}
+              </Text>
+            </View>
+          </Row>
+        ) : (
+          <View style={{ height: 86, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={C.gold} />
+          </View>
+        )}
+        {f && (
+          <Row gap={6} style={{ justifyContent: 'space-between' }}>
+            {SPHERES.map((s) => (
+              <View key={s.key} style={{ alignItems: 'center', flex: 1 }}>
+                <Text style={{ color: scoreColor(f.spheres[s.key]), fontSize: 16, fontWeight: '600' }}>{f.spheres[s.key]}</Text>
+                <Text style={{ color: C.muted, fontSize: 11 }}>{s.label}</Text>
+              </View>
+            ))}
+          </Row>
+        )}
+      </Card>
+    </Pressable>
+  );
+}
+
+const formatToday = () => new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
 
 function ProfileCard({ p }: { p: Profile }) {
   const sun = SIGNS[signOf(planetLongitude('sun', birthUtc(p.birth)))];
@@ -58,6 +115,7 @@ function ProfileCard({ p }: { p: Profile }) {
 
 export default function Home() {
   const { profiles, ready, disclaimerSeen, markDisclaimerSeen } = useProfiles();
+  const self = profiles.find((p) => p.relation === 'self');
   return (
     <Screen>
       <Stack.Screen
@@ -66,9 +124,14 @@ export default function Home() {
           headerTransparent: true,
           headerStyle: { backgroundColor: 'transparent' },
           headerRight: () => (
-            <Pressable onPress={() => router.push('/about')} hitSlop={10} accessibilityRole="button" accessibilityLabel="О приложении">
-              <Text style={{ color: C.gold, fontSize: 20, paddingHorizontal: 8 }}>ⓘ</Text>
-            </Pressable>
+            <Row gap={4}>
+              <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Настройки">
+                <Text style={{ color: C.gold, fontSize: 20, paddingHorizontal: 8 }}>⚙</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/about')} hitSlop={10} accessibilityRole="button" accessibilityLabel="О приложении">
+                <Text style={{ color: C.gold, fontSize: 20, paddingHorizontal: 8 }}>ⓘ</Text>
+              </Pressable>
+            </Row>
           ),
         }}
       />
@@ -76,7 +139,7 @@ export default function Home() {
         <Text style={{ color: C.gold, fontSize: 30, letterSpacing: 8 }}>✦ ☽ ✦</Text>
         <H1 style={{ fontSize: 44, lineHeight: 48 }}>Созвездие</H1>
         <Text style={{ fontFamily: F.displayItalic, color: C.muted, fontSize: 19, textAlign: 'center' }}>
-          восемь традиций — один портрет
+          звёзды и числа — один портрет
         </Text>
       </View>
 
@@ -90,6 +153,8 @@ export default function Home() {
           <Button title="Понятно" variant="ghost" onPress={markDisclaimerSeen} />
         </Card>
       )}
+
+      {self && <TodayCard p={self} />}
 
       {ready && profiles.length === 0 ? (
         <Card strong style={{ gap: 14, alignItems: 'center', paddingVertical: 28 }}>

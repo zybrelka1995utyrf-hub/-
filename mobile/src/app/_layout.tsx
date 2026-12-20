@@ -8,14 +8,37 @@ import {
   CormorantGaramond_600SemiBold,
   CormorantGaramond_700Bold,
 } from '@expo-google-fonts/cormorant-garamond';
-import { ProfilesProvider } from '@/storage/profiles';
+import { ProfilesProvider, useProfiles } from '@/storage/profiles';
+import { SettingsProvider, useSettings } from '@/storage/settings';
+import { initNotificationHandler, rescheduleDaily } from '@/lib/notifications';
 import { C, F } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+initNotificationHandler();
+
+/** При запуске перепланирует уведомления на 14 дней вперёд со свежими текстами */
+function NotificationSync() {
+  const { ready, profiles } = useProfiles();
+  const { ready: sReady, settings } = useSettings();
+  const self = profiles.find((p) => p.relation === 'self');
+  const key = `${ready && sReady}:${settings.notify.enabled}:${self?.id}:${self?.updatedAt}`;
+  useEffect(() => {
+    if (ready && sReady && settings.notify.enabled) rescheduleDaily(self, settings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return null;
+}
 
 const theme = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, text: C.text, primary: C.gold, border: C.border },
+  colors: {
+    ...DarkTheme.colors,
+    background: C.bg,
+    card: C.bg,
+    text: C.text,
+    primary: C.gold,
+    border: C.border,
+  },
 };
 
 export default function RootLayout() {
@@ -34,17 +57,24 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <ProfilesProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: C.bg2 },
-            headerTintColor: C.gold,
-            headerTitleStyle: { fontFamily: F.display, fontSize: 21, color: C.goldLight },
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: C.bg },
-            headerBackTitle: 'Назад',
-          }}
-        />
+        <SettingsProvider>
+          <NotificationSync />
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: C.bg2 },
+              headerTintColor: C.gold,
+              headerTitleStyle: {
+                fontFamily: F.display,
+                fontSize: 21,
+                color: C.goldLight,
+              },
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: C.bg },
+              headerBackTitle: 'Назад',
+            }}
+          />
+        </SettingsProvider>
       </ProfilesProvider>
     </ThemeProvider>
   );

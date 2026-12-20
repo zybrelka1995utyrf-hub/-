@@ -15,6 +15,7 @@
     "expo-image": "~58.0.19",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.1",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
@@ -45,7 +46,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "tsx src/engine/tests/astro.test.ts && tsx src/engine/tests/chinese.test.ts && tsx src/engine/tests/misc.test.ts && tsx src/engine/tests/synthesis.test.ts"
+    "test": "tsx src/engine/tests/astro.test.ts && tsx src/engine/tests/chinese.test.ts && tsx src/engine/tests/misc.test.ts && tsx src/engine/tests/synthesis.test.ts && tsx src/engine/tests/forecast.test.ts"
   },
   "private": true
 }
