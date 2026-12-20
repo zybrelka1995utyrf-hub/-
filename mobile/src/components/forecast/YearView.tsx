@@ -7,9 +7,17 @@ import { PERSONAL_YEAR } from '@/engine/data/numbers';
 import { HOUSES, PLANETS } from '@/engine/data/planets';
 import { SIGNS } from '@/engine/data/signs';
 import { C } from '@/theme';
+import { DASHA_TEXT, GRAHA_INFO } from '@/engine/data/vedic';
+import { SEALS, TONES } from '@/engine/data/tzolkin';
+import { kinName } from '@/engine/tzolkin';
+import { KinTile } from '@/components/systems/Tzolkin';
 import { ScoreColumns } from './charts';
-import { fmtDay, fmtDayShort, MONTHS_SHORT } from './common';
+import { fmtDay, fmtDayShort, MONTHS_GEN, MONTHS_SHORT } from './common';
 
+const fmtAnt = (t: Date, year: number) => {
+  const d = { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  return d.y === year ? fmtDayShort(d) : `${fmtDayShort(d)} ${d.y}`;
+};
 const fmtAge = (a: number) => (Math.round(a * 10) / 10).toString().replace('.', ',');
 
 export function YearView({ y, width, onMonth }: { y: YearForecast; width: number; onMonth: (m: number) => void }) {
@@ -56,6 +64,46 @@ export function YearView({ y, width, onMonth }: { y: YearForecast; width: number
           <P small muted>Первый такт начнётся в возрасте {fmtAge(y.luck.startAge)} лет.</P>
         )}
         {y.luck.next && <KeyValue k={`Следующий (с ${fmtAge(y.luck.next.ageFrom)} лет)`} v={pillarName(y.luck.next.stem, y.luck.next.branch)} />}
+      </Card>
+
+      <Card style={{ gap: 8 }}>
+        <SectionTitle title="Джйотиш: периоды года" subtitle="Вимшоттари даши, действующие в этом году" icon="ॐ" />
+        {y.dashas.map((d) => (
+          <View key={d.maha.start.getTime()} style={{ gap: 4 }}>
+            <Text style={{ color: C.goldLight, fontWeight: '700' }}>
+              Махадаша {GRAHA_INFO[d.maha.lord].name} ({GRAHA_INFO[d.maha.lord].west}) до {MONTHS_GEN[d.maha.end.getUTCMonth()]} {d.maha.end.getUTCFullYear()}
+            </Text>
+            <P small>{DASHA_TEXT[d.maha.lord]}</P>
+            {d.antar.map((a) => (
+              <Row key={a.start.getTime()} style={{ justifyContent: 'space-between' }}>
+                <Text style={{ color: C.text, fontSize: 13 }}>
+                  {GRAHA_INFO[a.lord].glyph} {GRAHA_INFO[a.lord].west}: {GRAHA_INFO[a.lord].theme.split(',').slice(0, 2).join(',')}
+                </Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>
+                  {fmtAnt(a.start, y.year)} — {fmtAnt(a.end, y.year)}
+                </Text>
+              </Row>
+            ))}
+          </View>
+        ))}
+      </Card>
+
+      <Card style={{ gap: 10 }}>
+        <SectionTitle title="Цолькин: личный кин года" subtitle="Год жизни считается от дня рождения до следующего" icon="◈" />
+        {y.kins.map((k) => (
+          <Row key={k.from.y} gap={12} style={{ alignItems: 'center' }}>
+            <KinTile k={k.kin} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: C.muted, fontSize: 12 }}>
+                с {fmtDay(k.from)} {k.from.y}
+              </Text>
+              <Text style={{ color: C.text, fontWeight: '700' }}>{kinName(k.kin)}</Text>
+              <P small>
+                Тема — {SEALS[k.kin.seal - 1].power.toLowerCase()}; тон «{TONES[k.kin.tone - 1].name.toLowerCase()}»: {TONES[k.kin.tone - 1].power.toLowerCase()}.
+              </P>
+            </View>
+          </Row>
+        ))}
       </Card>
 
       <Card style={{ gap: 8 }}>

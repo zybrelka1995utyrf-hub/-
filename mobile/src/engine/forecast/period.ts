@@ -6,6 +6,8 @@ import { ARCANA } from '../data/arcana';
 import { SPHERES, type Sphere } from '../data/forecast';
 import { birthUtc, digitSum, norm360, reduce22 } from '../util';
 import { LunarCache, moonQuarters } from './lunar';
+import { dashaAt, type DashaPeriod, type MahaDasha } from '../vedic';
+import { personalYearKin, type Kin } from '../tzolkin';
 import {
   dayForecast, elementRelation, isRetrograde, middayUtc, personalMonthNum, personalYearNum, transitAspects,
   type DayForecast, type ForecastPlace, type TransitAspect, type YMD,
@@ -171,6 +173,10 @@ export interface YearForecast {
   mercuryRetro: { from: YMD; to: YMD }[];
   solarReturn: { date: Date; ascSign: number | null; sunHouse: number | null; moonSign: number };
   months: { month: number; score: number; personalMonth: number }[];
+  /** Даши Вимшоттари, действующие в этом году */
+  dashas: { maha: MahaDasha; antar: DashaPeriod[] }[];
+  /** Личные кины года жизни: до дня рождения и после */
+  kins: { from: YMD; kin: Kin }[];
 }
 
 export function yearForecast(r: Reading, year: number, place: ForecastPlace): YearForecast {
@@ -251,8 +257,21 @@ export function yearForecast(r: Reading, year: number, place: ForecastPlace): Ye
     mercuryRetro,
     solarReturn: { date: sr, ascSign, sunHouse, moonSign: signOf(planetLongitude('moon', sr)) },
     months,
+    dashas: dashasInYear(r, year),
+    kins: [personalYearKin(r.birth, jan1), personalYearKin(r.birth, { y: year, m: r.birth.date.m, d: r.birth.date.d })]
+      .filter((k, i, a) => i === 0 || k.from !== a[0].from)
+      .map((k) => ({ from: { y: k.from, m: r.birth.date.m, d: r.birth.date.d }, kin: k.kin })),
   };
 }
+
+function dashasInYear(r: Reading, year: number) {
+  const from = new Date(Date.UTC(year, 0, 1));
+  const to = new Date(Date.UTC(year + 1, 0, 1));
+  return r.vedic.dashas
+    .filter((m) => m.end > from && m.start < to)
+    .map((m) => ({ maha: m, antar: m.antar.filter((a) => a.end > from && a.start < to) }));
+}
+export { dashaAt };
 
 export const ARCANA_NAME = (n: number) => ARCANA[n].name;
 export const pillarName = (stem: number, branch: number) => `${STEMS[stem].char}${BRANCHES[branch].char} ${STEMS[stem].name} ${BRANCHES[branch].name}`;

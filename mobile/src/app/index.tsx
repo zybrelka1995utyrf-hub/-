@@ -15,11 +15,9 @@ import { SPHERES } from '@/engine/data/forecast';
 import { forecastPlaceFor, todayYMD } from '@/lib/forecastPlace';
 import { ScoreRing, scoreColor } from '@/components/forecast/common';
 
-const SYSTEMS_PREVIEW = ['Астрология', 'Нумерология', 'Матрица судьбы', 'Китайский гороскоп', 'Ба Цзы', 'Фэн-шуй', 'Каббала', 'Дизайн человека'];
+const SYSTEMS_PREVIEW = ['Астрология', 'Джйотиш', 'Нумерология', 'Матрица судьбы', 'Китайский гороскоп', 'Ба Цзы', 'Фэн-шуй', 'Каббала', 'Дизайн человека', 'Цолькин', 'Девять звёзд Ки', 'Ло Шу'];
 
 const SOON = [
-  { icon: 'ॐ', title: 'Ведическая астрология', text: 'Джйотиш, накшатры, даши', stage: 'этап 3' },
-  { icon: '◈', title: 'Цолькин, Девять звёзд Ки, Ло Шу', text: 'календарь майя и числовые квадраты', stage: 'этап 3' },
   { icon: '✧', title: 'ИИ-синтез, ладонь, Уиджа', text: 'разбор нейросетью и по фото ладони', stage: 'этап 4' },
   { icon: '♡', title: 'Совместимость и фэн-шуй дома', text: 'пары и планировка жилья', stage: 'этап 5' },
 ];
@@ -139,7 +137,7 @@ export default function Home() {
         <Text style={{ color: C.gold, fontSize: 30, letterSpacing: 8 }}>✦ ☽ ✦</Text>
         <H1 style={{ fontSize: 44, lineHeight: 48 }}>Созвездие</H1>
         <Text style={{ fontFamily: F.displayItalic, color: C.muted, fontSize: 19, textAlign: 'center' }}>
-          звёзды и числа — один портрет
+          двенадцать традиций — один портрет
         </Text>
       </View>
 
@@ -147,7 +145,7 @@ export default function Home() {
         <Card strong style={{ gap: 10 }}>
           <Eyebrow>Перед началом</Eyebrow>
           <P>
-            «Созвездие» сводит воедино астрологию, нумерологию, матрицу судьбы, восточные системы, Каббалу и дизайн человека. Это инструмент
+            «Созвездие» сводит воедино западную и ведическую астрологию, нумерологию, матрицу судьбы, восточные системы, календарь майя, Каббалу и дизайн человека. Это инструмент
             самопознания и пища для размышлений, а не научный прогноз и не руководство к действию.
           </P>
           <Button title="Понятно" variant="ghost" onPress={markDisclaimerSeen} />

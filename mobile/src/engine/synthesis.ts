@@ -11,6 +11,14 @@ import { ARCANA } from './data/arcana';
 import { ANIMALS, CH_ELEMENTS, KUA_INFO, STEMS, animalTitle } from './data/chinese';
 import { SEPHIROT } from './data/kabbalah';
 import { AUTHORITIES, CENTERS, LINES, TYPES } from './data/humandesign';
+import { computeVedic, dashaAt, vp, type VedicResult } from './vedic';
+import { computeTzolkin, kinName, type TzolkinResult } from './tzolkin';
+import { computeNineStar, type NineStarResult } from './ninestar';
+import { computeLoShu, type LoShuResult } from './loshu';
+import { DASHA_TEXT, GRAHA_INFO, NAKSHATRAS, RASHIS } from './data/vedic';
+import { SEALS, TONES } from './data/tzolkin';
+import { STARS } from './data/ninestar';
+import { LOSHU_LINES } from './data/loshu';
 
 export const SYSTEM_NAMES: Record<SystemKey, string> = {
   astrology: 'Астрология',
@@ -21,6 +29,10 @@ export const SYSTEM_NAMES: Record<SystemKey, string> = {
   fengshui: 'Фэн-шуй',
   kabbalah: 'Каббала',
   humandesign: 'Дизайн человека',
+  vedic: 'Джйотиш',
+  tzolkin: 'Цолькин',
+  ninestar: 'Девять звёзд Ки',
+  loshu: 'Квадрат Ло Шу',
 };
 
 export const QUALITIES: Record<Quality, { label: string; text: string; acc: string }> = {
@@ -38,6 +50,7 @@ export const QUALITIES: Record<Quality, { label: string; text: string; acc: stri
 export const SYSTEM_NAMES_IN: Record<SystemKey, string> = {
   astrology: 'астрология', numerology: 'нумерология', matrix: 'матрица судьбы', chinese: 'китайский гороскоп',
   bazi: 'Ба Цзы', fengshui: 'фэн-шуй', kabbalah: 'Каббала', humandesign: 'дизайн человека',
+  vedic: 'Джйотиш', tzolkin: 'Цолькин', ninestar: 'Девять звёзд Ки', loshu: 'квадрат Ло Шу',
 };
 
 export const QUALITY_ORDER: Quality[] = [
@@ -100,6 +113,10 @@ export interface Reading {
   kua: KuaResult;
   kabbalah: KabbalahResult;
   hd: HDResult;
+  vedic: VedicResult;
+  tzolkin: TzolkinResult;
+  ninestar: NineStarResult;
+  loshu: LoShuResult;
   synthesis: Synthesis;
   computedAt: string;
 }
@@ -170,14 +187,24 @@ export function computeReading(b: BirthData, now = new Date()): Reading {
   const kua = computeKua(b, bazi.solarYear);
   const kabbalah = computeKabbalah(b);
   const hd = computeHumanDesign(b);
-  const synthesis = synthesize({ birth: b, astro, numerology, matrix, chinese, bazi, kua, kabbalah, hd });
-  return { birth: b, astro, numerology, matrix, chinese, bazi, kua, kabbalah, hd, synthesis, computedAt: now.toISOString() };
+  const vedic = computeVedic(b, astro);
+  const tzolkin = computeTzolkin(b);
+  const ninestar = computeNineStar(b, bazi);
+  const loshu = computeLoShu(b);
+  const parts = { birth: b, astro, numerology, matrix, chinese, bazi, kua, kabbalah, hd, vedic, tzolkin, ninestar, loshu };
+  return { ...parts, synthesis: synthesize(parts, now), computedAt: now.toISOString() };
 }
 
 type Parts = Omit<Reading, 'synthesis' | 'computedAt'>;
 
-export function synthesize(r: Parts): Synthesis {
-  const { birth, astro, numerology: num, matrix, chinese, bazi, kua, kabbalah, hd } = r;
+export function synthesize(r: Parts, now = new Date()): Synthesis {
+  const { birth, astro, numerology: num, matrix, chinese, bazi, kua, kabbalah, hd, vedic, tzolkin, ninestar, loshu } = r;
+  const nak = NAKSHATRAS[vedic.moonNakshatra];
+  const seal = SEALS[tzolkin.kin.seal - 1];
+  const tone = TONES[tzolkin.kin.tone - 1];
+  const star = STARS[ninestar.year];
+  const mstar = STARS[ninestar.month];
+  const dasha = dashaAt(vedic.dashas, now);
   const sun = planet(astro, 'sun');
   const moon = planet(astro, 'moon');
   const venus = planet(astro, 'venus');
@@ -207,7 +234,18 @@ export function synthesize(r: Parts): Synthesis {
     { system: 'kabbalah', label: `Сефира рождения: ${SEPHIROT[kabbalah.birthSephirah].name}`, q: SEPHIROT[kabbalah.birthSephirah].q, w: 1 },
     { system: 'humandesign', label: `Тип: ${TYPES[hd.type].name}`, q: HDTYPE_Q[hd.type], w: 2 },
     { system: 'humandesign', label: `Авторитет: ${AUTHORITIES[hd.authority].name}`, q: AUTH_Q[hd.authority], w: 1 },
+    { system: 'vedic', label: `Накшатра Луны: ${nak.name}`, q: nak.q, w: astro.timeKnown ? 1.5 : 1 },
+    { system: 'tzolkin', label: `Печать: ${seal.name}`, q: seal.q, w: 1.5 },
+    { system: 'tzolkin', label: `Тон: ${tone.name}`, q: tone.q, w: 0.5 },
+    { system: 'ninestar', label: `Звезда года: ${ninestar.year} ${star.name}`, q: star.q, w: 1 },
+    { system: 'ninestar', label: `Звезда месяца: ${ninestar.month} ${mstar.name}`, q: mstar.q, w: 0.75 },
+    { system: 'loshu', label: `Водитель ${loshu.driver}`, q: NUMBERS[loshu.driver].q, w: 0.75 },
   ];
+  if (vedic.lagnaSign != null) contrib.push({ system: 'vedic', label: `Лагна: ${RASHIS[vedic.lagnaSign].name}`, q: SIGNS[vedic.lagnaSign].q, w: 1 });
+  loshu.full.forEach((k) => {
+    const l = LOSHU_LINES.find((x) => x.key === k)!;
+    contrib.push({ system: 'loshu', label: l.full.name, q: l.full.q, w: 0.5 });
+  });
   if (ascSign) contrib.push({ system: 'astrology', label: `Асцендент в ${ascSign.loc}`, q: ascSign.q, w: 2 });
   (Object.keys(astro.elements) as WesternElement[]).forEach((e) => {
     const excess = (astro.elements[e] - 25) / 25;
@@ -357,6 +395,9 @@ export function synthesize(r: Parts): Synthesis {
         { system: 'chinese', label: animalTitle(chinese.animal, chinese.element), text: animal.character },
         { system: 'bazi', label: `Владыка дня ${STEMS[bazi.dayMaster].char} ${STEMS[bazi.dayMaster].name}`, text: CH_ELEMENTS[dmEl].dayMaster },
         { system: 'humandesign', label: TYPES[hd.type].name, text: TYPES[hd.type].text },
+        { system: 'vedic', label: `Накшатра Луны: ${nak.name}`, text: nak.text },
+        { system: 'tzolkin', label: tzolkin.name, text: `${seal.text} ${tone.text}` },
+        { system: 'ninestar', label: `Звезда ${ninestar.year} — ${star.name}`, text: star.character },
       ],
     },
     {
@@ -372,6 +413,8 @@ export function synthesize(r: Parts): Synthesis {
         ...(astro.cusps ? [{ system: 'astrology' as const, label: `VII дом в ${SIGNS[signOf(astro.cusps[6])].loc}`, text: `В партнёре вас притягивают качества: ${SIGNS[signOf(astro.cusps[6])].keywords}.` }] : []),
         { system: 'numerology', label: `Число души ${num.soul}`, text: NUMBERS[num.soul].love },
         { system: 'chinese', label: animal.name, text: `${animal.love} Лучшая совместимость: ${animal.best.map((i) => ANIMALS[i].name).join(', ')}.` },
+        { system: 'vedic', label: `Венера в знаке ${RASHIS[vp(vedic, 'venus').sign].name}${vedic.timeKnown ? `, навамша ${RASHIS[vp(vedic, 'venus').navamsa].name}` : ''}`, text: vedic.mangalDosha.present && !vedic.mangalDosha.cancelled ? 'В карте есть Мангал-доша: страстный и требовательный характер в отношениях, важно выбирать партнёра с похожим темпераментом.' : 'Карта отношений по Джйотиш без серьёзных дош: гармония строится через взаимное уважение.' },
+        { system: 'ninestar', label: `Звезда ${ninestar.year}`, text: star.love },
         { system: 'humandesign', label: `Авторитет: ${AUTHORITIES[hd.authority].name}`, text: `В решениях об отношениях: ${AUTHORITIES[hd.authority].text.charAt(0).toLowerCase()}${AUTHORITIES[hd.authority].text.slice(1)}` },
         { system: 'fengshui', label: 'Направление любви', text: `Направление Янь Нянь для вас — ${kua.directions[2]}: благоприятно для спальни и совместного отдыха.` },
       ],
@@ -389,6 +432,8 @@ export function synthesize(r: Parts): Synthesis {
         { system: 'bazi', label: `Благоприятные стихии: ${bazi.favorable.map((e) => CH_ELEMENTS[e].name).join(', ')}`, text: `Сферы, усиливающие вас: ${ELEMENT_CAREER[bazi.favorable[0]]}.` },
         { system: 'humandesign', label: `${TYPES[hd.type].name}: ${TYPES[hd.type].strategy.toLowerCase()}`, text: TYPES[hd.type].career },
         { system: 'fengshui', label: `Направление успеха — ${kua.directions[0]}`, text: 'Садитесь лицом в направлении Шэн Ци за рабочим столом и на переговорах.' },
+        { system: 'ninestar', label: `Звезда ${ninestar.year} — ${star.name}`, text: `Подходящие сферы: ${star.career}.` },
+        ...(dasha ? [{ system: 'vedic' as const, label: `Сейчас: махадаша ${GRAHA_INFO[dasha.maha.lord].west}`, text: DASHA_TEXT[dasha.maha.lord] }] : []),
       ],
     },
     {
@@ -410,6 +455,8 @@ export function synthesize(r: Parts): Synthesis {
         { system: 'numerology', label: `Число судьбы ${num.lifePath}`, text: NUMBERS[num.lifePath].path },
         { system: 'matrix', label: `Предназначение: ${ARCANA[matrix.personal].name} → ${ARCANA[matrix.social].name} → ${ARCANA[matrix.spiritual].name}`, text: `Личное (до ~40 лет): ${ARCANA[matrix.personal].plus}. Социальное: ${ARCANA[matrix.social].plus}. Духовное: ${ARCANA[matrix.spiritual].plus}.` },
         { system: 'kabbalah', label: `Сефира ${SEPHIROT[kabbalah.nameSephirah].name} — ${SEPHIROT[kabbalah.nameSephirah].meaning}`, text: SEPHIROT[kabbalah.nameSephirah].text },
+        { system: 'tzolkin', label: `Ведущий кин: ${kinName(tzolkin.oracle.guide)}`, text: `Ваш проводник — ${SEALS[tzolkin.oracle.guide.seal - 1].power.toLowerCase()}: ${SEALS[tzolkin.oracle.guide.seal - 1].text.charAt(0).toLowerCase()}${SEALS[tzolkin.oracle.guide.seal - 1].text.slice(1)}` },
+        { system: 'loshu', label: `Водитель ${loshu.driver}, проводник ${loshu.conductor}`, text: `Водитель — то, какими вы видите себя: ${NUMBERS[loshu.driver].title.toLowerCase()}. Проводник — к чему ведёт жизнь: ${NUMBERS[loshu.conductor].title.toLowerCase()}.` },
         { system: 'humandesign', label: `Профиль ${hd.profile.join('/')} — ${LINES[hd.profile[0]]} / ${LINES[hd.profile[1]]}`, text: `Стратегия: ${TYPES[hd.type].strategy.toLowerCase()}. Признак верного пути — ${TYPES[hd.type].signature}, сигнал сбиться с него — ${TYPES[hd.type].notSelf}.` },
       ],
     },
@@ -417,11 +464,11 @@ export function synthesize(r: Parts): Synthesis {
 
   // ---------- Портрет ----------
   const portrait =
-    `${birth.firstName || 'Ваш'}${birth.firstName ? ', ваш' : ''} общий портрет собран из восьми систем. ` +
+    `${birth.firstName || 'Ваш'}${birth.firstName ? ', ваш' : ''} общий портрет собран из двенадцати систем. ` +
     `Сильнее всего в нём звучат ${q1.label.toLowerCase()}, ${q2.label.toLowerCase()} и ${q3.label.toLowerCase()}. ` +
     `Ведущая стихия — ${ELEMENT_NAMES[dominantElement]}: ${ELEMENT_TEXT[dominantElement]}. ` +
     `Солнце в ${sunSign.loc}, число судьбы ${num.lifePath} («${NUMBERS[num.lifePath].title}»), год ${animal.gen}, ` +
-    `аркан личности ${ARCANA[matrix.a].name} и тип «${TYPES[hd.type].name}» складываются в образ человека, ` +
+    `аркан личности ${ARCANA[matrix.a].name}, кин «${tzolkin.name}», накшатра ${nak.name} и тип «${TYPES[hd.type].name}» складываются в образ человека, ` +
     `для которого главное — ${QUALITIES[q1.key].text}.`;
 
   const keyNumbers: Synthesis['keyNumbers'] = [
@@ -433,6 +480,9 @@ export function synthesize(r: Parts): Synthesis {
     { label: 'Число Гуа', value: String(kua.kua), system: 'fengshui' },
     { label: 'Профиль', value: hd.profile.join('/'), system: 'humandesign' },
     { label: 'Гематрия', value: String(kabbalah.gematria), system: 'kabbalah' },
+    { label: 'Кин', value: String(tzolkin.kin.kin), system: 'tzolkin' },
+    { label: 'Девять звёзд Ки', value: `${ninestar.year}·${ninestar.month}·${ninestar.tower}`, system: 'ninestar' },
+    { label: 'Водитель / проводник', value: `${loshu.driver}/${loshu.conductor}`, system: 'loshu' },
   ];
 
   return { portrait, qualities, elements: unified, dominantElement, agreements, tensions, themes, keyNumbers };

@@ -46,7 +46,7 @@ export function FengShuiDetail({ r, chart }: { r: Reading; chart: number }) {
       </Card>
       <Card style={{ gap: 6, opacity: 0.8 }}>
         <SectionTitle title="Разбор жилья" icon="⌂" />
-        <P small muted>Анализ квартиры по направлению входной двери, номеру и году постройки появится на этапе 4.</P>
+        <P small muted>Анализ квартиры по направлению входной двери, номеру и году постройки появится на этапе 5.</P>
       </Card>
     </>
   );

@@ -9,8 +9,12 @@ import {
 import { angleDiff, digitSum, julianDayNumber, reduceDigit } from '../util';
 import type { ChineseElement } from '../types';
 import { LunarCache, moonPhase, type MoonPhaseInfo } from './lunar';
+import { lahiri, moonNakshatraAt } from '../vedic';
+import { kinOf, kinName, type Kin } from '../tzolkin';
+import { NAKSHATRAS, TARAS } from '../data/vedic';
+import { SEALS, TONES } from '../data/tzolkin';
 
-export type ForecastSystem = 'transits' | 'moon' | 'biorhythms' | 'numerology' | 'bazi';
+export type ForecastSystem = 'transits' | 'moon' | 'biorhythms' | 'numerology' | 'bazi' | 'vedic' | 'tzolkin';
 
 export const FORECAST_SYSTEM_NAMES: Record<ForecastSystem, string> = {
   transits: 'Транзиты',
@@ -18,6 +22,8 @@ export const FORECAST_SYSTEM_NAMES: Record<ForecastSystem, string> = {
   biorhythms: 'Биоритмы',
   numerology: 'Нумерология',
   bazi: 'Ба Цзы',
+  vedic: 'Джйотиш',
+  tzolkin: 'Цолькин',
 };
 
 export interface YMD { y: number; m: number; d: number }
@@ -69,6 +75,8 @@ export interface DayForecast {
   bio: Biorhythm[];
   personalDay: number;
   dayPillar: { stem: number; branch: number; relation: string };
+  kin: Kin;
+  nakshatra: { index: number; tara: number; chandrashtama: boolean };
 }
 
 const ORB: Record<PlanetKey, number> = {
@@ -319,6 +327,61 @@ export function dayForecast(r: Reading, date: YMD, place: ForecastPlace, cache?:
   }
   add({ system: 'bazi', title: `Столп дня: ${ri.name}`, text: btext, effect: bEffect });
 
+  // --- Джйотиш: Тара-бала и Чандраштама
+  const dayNak = moonNakshatraAt(t);
+  const tara = ((dayNak - r.vedic.moonNakshatra + 27) % 27) % 9;
+  const ti = TARAS[tara];
+  const te = ti.effect * 2;
+  add({
+    system: 'vedic',
+    title: `Луна в накшатре ${NAKSHATRAS[dayNak].name}: тара ${ti.name}`,
+    text: `От вашей накшатры (${NAKSHATRAS[r.vedic.moonNakshatra].name}) это ${tara + 1}-я тара — ${ti.text}.`,
+    effect: { energy: te, work: te, money: te, love: te / 2, communication: te / 2 },
+  });
+  const moonSidSign = Math.floor(((((planetLongitude('moon', t) - lahiri(t)) % 360) + 360) % 360) / 30);
+  const natalMoonSign = r.vedic.planets.find((p) => p.key === 'moon')!.sign;
+  const chandrashtama = (moonSidSign - natalMoonSign + 12) % 12 === 7;
+  if (chandrashtama)
+    add({ system: 'vedic', title: 'Чандраштама', text: 'Луна проходит 8-й знак от натальной Луны: эмоциональная уязвимость, не лучший день для важных начинаний и споров.', effect: { energy: -4, love: -3, communication: -3 } });
+
+  // --- Цолькин
+  const kin = kinOf(date.y, date.m, date.d);
+  const my = r.tzolkin.kin;
+  const o = r.tzolkin.oracle;
+  const ds = SEALS[kin.seal - 1];
+  let kRel = '';
+  const kEffect: Partial<Record<Sphere, number>> = {};
+  if (kin.kin === my.kin) {
+    kRel = 'Это ваш галактический день рождения — кин дня совпадает с вашим. День силы и обновления намерений.';
+    Object.assign(kEffect, { energy: 5, work: 3, love: 3, money: 2, communication: 3 });
+  } else if (kin.seal === o.guide.seal && o.guide.seal !== my.seal) {
+    kRel = 'Печать дня — ваш ведущий кин: день подсказок и верных ориентиров.';
+    Object.assign(kEffect, { work: 4, energy: 3, communication: 2 });
+  } else if (kin.seal === o.analog.seal) {
+    kRel = 'Печать дня — ваш аналог: поддержка партнёров и друзей, легко договориться.';
+    Object.assign(kEffect, { love: 4, communication: 4 });
+  } else if (kin.seal === o.occult.seal) {
+    kRel = 'Печать дня — ваша скрытая сила: неожиданная помощь и интуитивные решения.';
+    Object.assign(kEffect, { energy: 3, money: 2, love: 2 });
+  } else if (kin.seal === o.antipode.seal) {
+    kRel = 'Печать дня — ваш антипод: вызов и сопротивление, которые учат гибкости.';
+    Object.assign(kEffect, { communication: -4, energy: -2, work: -1 });
+  } else if (kin.seal === my.seal) {
+    kRel = 'Печать дня совпадает с вашей: вы в своей стихии.';
+    Object.assign(kEffect, { energy: 3, work: 2 });
+  } else if (kin.tone === my.tone) {
+    kRel = 'Тон дня совпадает с вашим — ритм дня вам созвучен.';
+    Object.assign(kEffect, { energy: 2 });
+  } else {
+    kRel = 'С вашим кином день прямо не связан — просто следуйте энергии дня.';
+  }
+  add({
+    system: 'tzolkin',
+    title: `Кин дня ${kin.kin}: ${kinName(kin)}`,
+    text: `Энергия дня — ${ds.power.toLowerCase()}, действие — «${ds.action}», тон: ${TONES[kin.tone - 1].power.toLowerCase()}. ${kRel}`,
+    effect: kEffect,
+  });
+
   // --- Итог
   const spheres = { love: 50, work: 50, money: 50, energy: 50, communication: 50 } as Record<Sphere, number>;
   for (const f of factors) (Object.keys(f.effect) as Sphere[]).forEach((s) => (spheres[s] += f.effect[s] ?? 0));
@@ -367,5 +430,7 @@ export function dayForecast(r: Reading, date: YMD, place: ForecastPlace, cache?:
     bio,
     personalDay: pd,
     dayPillar: { ...dp, relation: rel },
+    kin,
+    nakshatra: { index: dayNak, tara, chandrashtama },
   };
 }

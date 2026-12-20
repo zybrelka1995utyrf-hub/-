@@ -12,6 +12,7 @@ import { planet, signOf } from '@/engine/astro';
 import { ELEMENT_NAMES, SIGNS } from '@/engine/data/signs';
 import { ANIMALS, CH_ELEMENTS, animalTitle } from '@/engine/data/chinese';
 import { TYPES } from '@/engine/data/humandesign';
+import { NAKSHATRAS } from '@/engine/data/vedic';
 import type { ChineseElement, WesternElement } from '@/engine/types';
 import { formatBirthLine } from '@/lib/format';
 import { CH_ELEMENT_COLORS, C, ELEMENT_COLORS } from '@/theme';
@@ -76,6 +77,9 @@ export default function ReadingScreen() {
           <Chip label={`${ANIMALS[chinese.animal].emoji} ${animalTitle(chinese.animal, chinese.element)}`} tone="violet" />
           <Chip label={`№ ${numerology.lifePath}`} tone="violet" />
           <Chip label={TYPES[hd.type].name} tone="violet" />
+          <Chip label={`ॐ ${NAKSHATRAS[reading.vedic.moonNakshatra].name}`} />
+          <Chip label={`◈ Кин ${reading.tzolkin.kin.kin}`} tone="violet" />
+          <Chip label={`✲ ${reading.ninestar.year}·${reading.ninestar.month}·${reading.ninestar.tower}`} tone="violet" />
         </Row>
       </Card>
 

@@ -45,4 +45,8 @@ export type SystemKey =
   | 'bazi'
   | 'fengshui'
   | 'kabbalah'
-  | 'humandesign';
+  | 'humandesign'
+  | 'vedic'
+  | 'tzolkin'
+  | 'ninestar'
+  | 'loshu';

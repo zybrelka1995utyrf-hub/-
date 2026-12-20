@@ -9,6 +9,9 @@ import { NumerologyDetail } from '@/components/systems/Numerology';
 import { MatrixDetail } from '@/components/systems/Matrix';
 import { BaziDetail, ChineseDetail } from '@/components/systems/Chinese';
 import { FengShuiDetail, HumanDesignDetail, KabbalahDetail } from '@/components/systems/Esoteric';
+import { VedicDetail } from '@/components/systems/Vedic';
+import { TzolkinDetail } from '@/components/systems/Tzolkin';
+import { LoShuDetail, NineStarDetail } from '@/components/systems/NineStarLoShu';
 
 export default function SystemScreen() {
   const { id, system } = useLocalSearchParams<{ id: string; system: SystemKey }>();
@@ -35,6 +38,10 @@ export default function SystemScreen() {
       {system === 'fengshui' && <FengShuiDetail r={reading} chart={chart} />}
       {system === 'kabbalah' && <KabbalahDetail r={reading} chart={chart} />}
       {system === 'humandesign' && <HumanDesignDetail r={reading} chart={chart} />}
+      {system === 'vedic' && <VedicDetail r={reading} chart={chart} />}
+      {system === 'tzolkin' && <TzolkinDetail r={reading} />}
+      {system === 'ninestar' && <NineStarDetail r={reading} />}
+      {system === 'loshu' && <LoShuDetail r={reading} />}
       <Disclaimer />
     </Screen>
   );

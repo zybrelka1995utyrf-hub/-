@@ -4,12 +4,13 @@ import { FORECAST_SYSTEM_NAMES, type DayForecast, type ForecastSystem } from '@/
 import { BIO_TEXT, SPHERES } from '@/engine/data/forecast';
 import { SIGNS } from '@/engine/data/signs';
 import { PLANETS } from '@/engine/data/planets';
+import { kinName } from '@/engine/tzolkin';
 import { C } from '@/theme';
 import { BIO_COLORS } from './charts';
 import { Bullet, ScoreRing, SphereBar } from './common';
 
-const SYSTEM_ORDER: ForecastSystem[] = ['transits', 'moon', 'biorhythms', 'numerology', 'bazi'];
-const SYSTEM_ICON: Record<ForecastSystem, string> = { transits: '☉', moon: '☽', biorhythms: '∿', numerology: '№', bazi: '☯' };
+const SYSTEM_ORDER: ForecastSystem[] = ['transits', 'moon', 'vedic', 'tzolkin', 'biorhythms', 'numerology', 'bazi'];
+const SYSTEM_ICON: Record<ForecastSystem, string> = { transits: '☉', moon: '☽', biorhythms: '∿', numerology: '№', bazi: '☯', vedic: 'ॐ', tzolkin: '◈' };
 
 function effectTone(f: { effect: Record<string, number | undefined> }) {
   const s = Object.values(f.effect).reduce<number>((a, b) => a + (b ?? 0), 0);
@@ -27,6 +28,9 @@ export function DayView({ f }: { f: DayForecast }) {
             <Text style={{ color: C.goldLight, fontSize: 22, fontWeight: '700' }}>{f.label}</Text>
             <Text style={{ color: C.muted, fontSize: 13 }}>
               {f.moon.lunarDay}-й лунный день · {f.moon.phase.name.toLowerCase()} · Луна в знаке {SIGNS[f.moon.sign].name}
+            </Text>
+            <Text style={{ color: C.muted, fontSize: 13 }}>
+              Кин {f.kin.kin} · {kinName(f.kin)}
             </Text>
           </View>
         </Row>
