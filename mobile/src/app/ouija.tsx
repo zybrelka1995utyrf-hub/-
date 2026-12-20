@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 import { Button, Card, Chip, P, Row, Screen } from '@/components/ui';
 import { AiBadge, DemoNote } from '@/components/ai/AiBadge';
 import { useProfiles } from '@/storage/profiles';
-import { computeReading } from '@/engine/synthesis';
+import { readingFor } from '@/lib/readingCache';
 import { errorText, useAi } from '@/lib/ai/AiProvider';
 import { callAi } from '@/lib/ai/client';
 import { buildAiContext } from '@/lib/ai/context';
@@ -49,7 +49,7 @@ interface QA {
 export default function OuijaScreen() {
   const { profiles } = useProfiles();
   const self = profiles.find((p) => p.relation === 'self');
-  const reading = useMemo(() => (self ? computeReading(self.birth) : null), [self]);
+  const reading = useMemo(() => (self ? readingFor(self.birth) : null), [self]);
   const [useChart, setUseChart] = useState(true);
   const { run } = useAi();
   const [w, setW] = useState(0);

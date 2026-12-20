@@ -3,6 +3,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { Button, Card, Eyebrow, H2, P, Row } from '@/components/ui';
 import { Markdown } from '@/components/ai/Markdown';
 import { AiBadge, DemoNote } from '@/components/ai/AiBadge';
+import { ShareButton } from '@/components/ShareButton';
+import { plainFromMarkdown } from '@/lib/shareText';
 import { errorText, useAi } from '@/lib/ai/AiProvider';
 import type { AiServer } from '@/lib/ai/client';
 import { useAiDoc } from '@/storage/aiDocs';
@@ -111,6 +113,7 @@ export function AiDocPanel({
           <DemoNote text={note} />
           {extra}
           <View style={{ gap: 8 }}>
+            <ShareButton title={title} label="Поделиться текстом" make={() => plainFromMarkdown(d.text)} />
             <Button title="Обновить" variant="ghost" icon="↻" onPress={generate} />
             <Button title="Удалить текст" variant="danger" onPress={() => doc.set(null)} />
           </View>

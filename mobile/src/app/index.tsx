@@ -9,7 +9,7 @@ import { formatDateShort, fullName } from '@/lib/format';
 import { C, F } from '@/theme';
 import { useSettings } from '@/storage/settings';
 import { useDeferredCompute } from '@/hooks/useDeferred';
-import { computeReading } from '@/engine/synthesis';
+import { readingFor } from '@/lib/readingCache';
 import { dayForecast } from '@/engine/forecast';
 import { SPHERES } from '@/engine/data/forecast';
 import { forecastPlaceFor, todayYMD } from '@/lib/forecastPlace';
@@ -25,7 +25,7 @@ function PairCard({ pair }: { pair: Pair }) {
   const b = resolve(pair.b);
   const rel = PAIR_RELATIONS[pair.relation];
   const { value } = useDeferredCompute(`${pair.id}:${pair.updatedAt}:${JSON.stringify(a)}:${JSON.stringify(b)}`, () =>
-    a && b ? computeCompat(computeReading(a), computeReading(b), pair.relation) : null,
+    a && b ? computeCompat(readingFor(a), readingFor(b), pair.relation) : null,
   );
   return (
     <Pressable
@@ -110,7 +110,7 @@ function TodayCard({ p }: { p: Profile }) {
   const { settings } = useSettings();
   const today = todayYMD();
   const key = `${p.id}:${p.updatedAt}:${settings.forecastCity?.name}:${today.y}-${today.m}-${today.d}`;
-  const { value: f } = useDeferredCompute(key, () => dayForecast(computeReading(p.birth), today, forecastPlaceFor(p.birth, settings.forecastCity)));
+  const { value: f } = useDeferredCompute(key, () => dayForecast(readingFor(p.birth), today, forecastPlaceFor(p.birth, settings.forecastCity)));
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: p.id } })}

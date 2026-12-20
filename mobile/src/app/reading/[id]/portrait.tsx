@@ -4,6 +4,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { Button, Card, Disclaimer, Eyebrow, H2, P, Row, Screen } from '@/components/ui';
 import { Markdown } from '@/components/ai/Markdown';
 import { AiBadge, DemoNote } from '@/components/ai/AiBadge';
+import { ShareButton } from '@/components/ShareButton';
+import { plainFromMarkdown } from '@/lib/shareText';
 import { useReading } from '@/hooks/useReading';
 import { useAiHistory } from '@/storage/aiHistory';
 import { errorText, useAi } from '@/lib/ai/AiProvider';
@@ -101,6 +103,7 @@ export default function PortraitScreen() {
           {p.truncated && <P small muted>Текст получился длиннее лимита и мог оборваться — попробуйте обновить.</P>}
           <DemoNote text={note} />
           <View style={{ gap: 8 }}>
+            <ShareButton title="Портрет" label="Поделиться портретом" make={() => plainFromMarkdown(p.text)} />
             <Button title="Обновить портрет" variant="ghost" icon="↻" onPress={generate} />
             <Button title="Удалить портрет" variant="danger" onPress={() => hist.setPortrait(null)} />
           </View>

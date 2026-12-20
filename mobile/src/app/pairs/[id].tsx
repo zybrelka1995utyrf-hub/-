@@ -5,9 +5,12 @@ import { Accordion, Button, Card, Chip, Disclaimer, Eyebrow, H2, KeyValue, P, Ro
 import { Bullet, capitalize, fmtDay, MONTHS, ScoreRing, SphereBar, sameDay, scoreColor } from '@/components/forecast/common';
 import { KootaBar, PairCalendar, PERSON_COLORS, SynastryWheel } from '@/components/compat/charts';
 import { AiDocPanel } from '@/components/ai/AiDocPanel';
+import { ShareButton } from '@/components/ShareButton';
+import { pairShareText } from '@/lib/shareText';
 import { SYSTEM_ICONS } from '@/components/systemsMeta';
 import { useDeferredCompute } from '@/hooks/useDeferred';
-import { computeReading } from '@/engine/synthesis';
+import type { Reading } from '@/engine/synthesis';
+import { readingFor } from '@/lib/readingCache';
 import { computeCompat, RELATIONS, synTitle, type CompatResult, type Relation } from '@/engine/compat';
 import { pairMonth, type PairDay } from '@/engine/compat/forecast';
 import { CENTERS } from '@/engine/data/humandesign';
@@ -138,7 +141,7 @@ function Systems({ c }: { c: CompatResult }) {
   );
 }
 
-function Charts({ c, ra, rb, width }: { c: CompatResult; ra: ReturnType<typeof computeReading>; rb: ReturnType<typeof computeReading>; width: number }) {
+function Charts({ c, ra, rb, width }: { c: CompatResult; ra: Reading; rb: Reading; width: number }) {
   const g = c.guna;
   return (
     <>
@@ -217,7 +220,7 @@ function shiftMonth(y: number, m: number, dir: number) {
   return { y: y + Math.floor(m0 / 12), m: (((m0 % 12) + 12) % 12) + 1 };
 }
 
-function Forecast({ pair, ra, rb, names, width }: { pair: Pair; ra: ReturnType<typeof computeReading>; rb: ReturnType<typeof computeReading>; names: [string, string]; width: number }) {
+function Forecast({ pair, ra, rb, names, width }: { pair: Pair; ra: Reading; rb: Reading; names: [string, string]; width: number }) {
   const { settings } = useSettings();
   const today = todayYMD();
   const [ym, setYm] = useState({ y: today.y, m: today.m });
@@ -329,8 +332,8 @@ export default function PairScreen() {
   const key = pair && ba && bb ? `${pair.id}:${pair.updatedAt}:${JSON.stringify(ba)}:${JSON.stringify(bb)}` : '';
   const res = useDeferredCompute(key, () => {
     if (!pair || !ba || !bb) return null;
-    const ra = computeReading(ba);
-    const rb = computeReading(bb);
+    const ra = readingFor(ba);
+    const rb = readingFor(bb);
     return { ra, rb, c: computeCompat(ra, rb, pair.relation) };
   });
 
@@ -404,6 +407,7 @@ export default function PairScreen() {
 
           <Card style={{ gap: 10 }}>
             <Eyebrow>Действия</Eyebrow>
+            <ShareButton title="Совместимость" label="Поделиться итогом" make={() => pairShareText(r.c)} />
             <Button title="Поменять местами" variant="ghost" icon="⇄" onPress={() => savePair({ ...pair, a: pair.b, b: pair.a })} />
             {pair.relation === 'love' || pair.relation === 'family' ? (
               <P muted small>

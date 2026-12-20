@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { computeReading, type Reading } from '@/engine/synthesis';
+import type { Reading } from '@/engine/synthesis';
+import { readingFor } from '@/lib/readingCache';
 import { useProfiles, type Profile } from '@/storage/profiles';
 
 export function useReading(id: string | undefined): { profile?: Profile; reading?: Reading; error?: string } {
@@ -8,7 +9,7 @@ export function useReading(id: string | undefined): { profile?: Profile; reading
   return useMemo(() => {
     if (!profile) return {};
     try {
-      return { profile, reading: computeReading(profile.birth) };
+      return { profile, reading: readingFor(profile.birth) };
     } catch (e) {
       return { profile, error: e instanceof Error ? e.message : String(e) };
     }

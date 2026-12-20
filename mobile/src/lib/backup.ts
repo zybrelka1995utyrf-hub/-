@@ -4,52 +4,15 @@ import * as FS from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { readPlanBase64, storePlan } from './planStore';
+import { parseBackup, PREFIX, SETTINGS_KEY, SPACES_KEY, summarize, type Backup, type BackupSummary } from './backupFormat';
+
+export { parseBackup, summarize, type Backup, type BackupSummary };
 
 /**
  * Резервная копия всех данных приложения в одном JSON-файле:
  * профили, пары, помещения с фото планов, настройки и ИИ-тексты.
  * Код доступа к ИИ-серверу в копию не попадает.
  */
-const PREFIX = 'sozvezdie.';
-const SETTINGS_KEY = 'sozvezdie.settings.v1';
-const SPACES_KEY = 'sozvezdie.spaces.v1';
-
-export interface Backup {
-  app: 'sozvezdie';
-  version: 1;
-  createdAt: string;
-  items: Record<string, string>;
-  /** Фото планов: id помещения → base64 JPEG */
-  plans: Record<string, string>;
-}
-
-export interface BackupSummary {
-  profiles: number;
-  pairs: number;
-  spaces: number;
-  plans: number;
-  createdAt: string;
-}
-
-const count = (raw: string | undefined) => {
-  try {
-    const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.length : 0;
-  } catch {
-    return 0;
-  }
-};
-
-export function summarize(b: Backup): BackupSummary {
-  return {
-    profiles: count(b.items['sozvezdie.profiles.v1']),
-    pairs: count(b.items['sozvezdie.pairs.v1']),
-    spaces: count(b.items[SPACES_KEY]),
-    plans: Object.keys(b.plans).length,
-    createdAt: b.createdAt,
-  };
-}
-
 export async function buildBackup(): Promise<Backup> {
   const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
   const pairs = await AsyncStorage.multiGet(keys);
@@ -101,23 +64,6 @@ export async function exportBackup(): Promise<BackupSummary> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('На этом устройстве недоступна функция «Поделиться».');
   await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Резервная копия «Созвездия»', UTI: 'public.json' });
   return summarize(b);
-}
-
-export function parseBackup(text: string): Backup {
-  let b: Backup;
-  try {
-    b = JSON.parse(text);
-  } catch {
-    throw new Error('Файл не похож на резервную копию: это не JSON.');
-  }
-  if (!b || b.app !== 'sozvezdie' || b.version !== 1 || typeof b.items !== 'object' || b.items == null) {
-    throw new Error('Это не резервная копия «Созвездия» или она из более новой версии приложения.');
-  }
-  for (const [k, v] of Object.entries(b.items)) {
-    if (!k.startsWith(PREFIX) || typeof v !== 'string') throw new Error('Резервная копия повреждена.');
-  }
-  b.plans = b.plans && typeof b.plans === 'object' ? b.plans : {};
-  return b;
 }
 
 /** Выбрать файл копии. null — пользователь передумал */

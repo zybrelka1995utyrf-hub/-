@@ -16,6 +16,8 @@ import { initNotificationHandler, rescheduleDaily } from "@/lib/notifications";
 import { AiProvider } from "@/lib/ai/AiProvider";
 import { C, F } from "@/theme";
 
+export { ErrorBoundary } from "@/components/ErrorScreen";
+
 SplashScreen.preventAutoHideAsync().catch(() => {});
 initNotificationHandler();
 

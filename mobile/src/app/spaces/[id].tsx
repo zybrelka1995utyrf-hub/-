@@ -5,8 +5,11 @@ import { Button, Card, Chip, Disclaimer, Eyebrow, H2, KeyValue, P, Row, Screen, 
 import { Bullet, fmtDay, WEEKDAYS_LONG } from '@/components/forecast/common';
 import { PlanGrid } from '@/components/fengshui/PlanGrid';
 import { AiDocPanel } from '@/components/ai/AiDocPanel';
+import { ShareButton } from '@/components/ShareButton';
+import { spaceShareText } from '@/lib/shareText';
 import { useDeferredCompute } from '@/hooks/useDeferred';
-import { computeReading, type Reading } from '@/engine/synthesis';
+import type { Reading } from '@/engine/synthesis';
+import { readingFor } from '@/lib/readingCache';
 import {
   analyzeSpace,
   homeDates,
@@ -371,7 +374,7 @@ export default function SpaceScreen() {
   const key = space ? `${space.id}:${space.updatedAt}:${alt}:${yearMode}:${resProfiles.map((p) => `${p.id}@${p.updatedAt}`).join(',')}` : '';
   const res = useDeferredCompute(key, () => {
     if (!space || space.facingDeg == null) return null;
-    const residents = resProfiles.map((p) => computeReading(p.birth));
+    const residents = resProfiles.map((p) => readingFor(p.birth));
     const today = todayYMD();
     const solar = solarCalendar(today).solarYear;
     const a = analyzeSpace({ ...space, facingDeg: space.facingDeg, useMoved: alt ? !space.useMoved : space.useMoved }, residents, today, yearMode === 'next' ? solar + 1 : solar);
@@ -430,6 +433,7 @@ export default function SpaceScreen() {
           {tab === 'people' && <PeopleTab a={res.value.a} />}
           {tab === 'bagua' && <BaguaTab space={space} a={res.value.a} width={inner} />}
           {tab === 'dates' && <DatesTab residents={res.value.residents} />}
+          {tab !== 'ai' && <ShareButton title={space.name} label="Поделиться разбором" make={() => spaceShareText(space.name, res.value!.a)} />}
           {tab === 'ai' && (
             <AiDocPanel
               docKey={spaceDocKey(space.id)}
