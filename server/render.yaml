@@ -1,0 +1,15 @@
+# Render Blueprint: New → Blueprint → выберите репозиторий.
+services:
+  - type: web
+    name: sozvezdie-ai
+    runtime: docker
+    rootDir: server
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"

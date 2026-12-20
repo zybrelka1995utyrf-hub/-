@@ -6,9 +6,15 @@ export interface Settings {
   /** Город для прогнозов (лунный день, время суток). null — место рождения профиля */
   forecastCity: City | null;
   notify: { enabled: boolean; hour: number; minute: number };
+  /** ИИ-сервер: адрес, код доступа и согласие на отправку расчётов */
+  ai: { url: string; code: string; consent: boolean };
 }
 
-const DEFAULTS: Settings = { forecastCity: null, notify: { enabled: false, hour: 8, minute: 0 } };
+const DEFAULTS: Settings = {
+  forecastCity: null,
+  notify: { enabled: false, hour: 8, minute: 0 },
+  ai: { url: '', code: '', consent: false },
+};
 const KEY = 'sozvezdie.settings.v1';
 
 interface Ctx {
@@ -24,7 +30,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setSettings({ ...DEFAULTS, ...JSON.parse(raw) }))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        setSettings({ ...DEFAULTS, ...saved, ai: { ...DEFAULTS.ai, ...(saved.ai ?? {}) } });
+      })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);

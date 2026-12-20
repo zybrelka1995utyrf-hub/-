@@ -18,7 +18,6 @@ import { ScoreRing, scoreColor } from '@/components/forecast/common';
 const SYSTEMS_PREVIEW = ['Астрология', 'Джйотиш', 'Нумерология', 'Матрица судьбы', 'Китайский гороскоп', 'Ба Цзы', 'Фэн-шуй', 'Каббала', 'Дизайн человека', 'Цолькин', 'Девять звёзд Ки', 'Ло Шу'];
 
 const SOON = [
-  { icon: '✧', title: 'ИИ-синтез, ладонь, Уиджа', text: 'разбор нейросетью и по фото ладони', stage: 'этап 4' },
   { icon: '♡', title: 'Совместимость и фэн-шуй дома', text: 'пары и планировка жилья', stage: 'этап 5' },
 ];
 
@@ -180,6 +179,19 @@ export default function Home() {
           ))}
         </View>
       )}
+
+      <Pressable onPress={() => router.push('/ouija')} accessibilityRole="button" accessibilityLabel="Доска Уиджа" style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginTop: 6 })}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderColor: 'rgba(154,127,245,0.45)' }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#CDBEFF', fontSize: 24 }}>☾</Text>
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }}>Доска Уиджа</Text>
+            <Text style={{ color: C.muted, fontSize: 13 }}>Атмосферная игра: задайте вопрос — планшетка ответит по буквам</Text>
+          </View>
+          <Text style={{ color: C.gold, fontSize: 20 }}>›</Text>
+        </Card>
+      </Pressable>
 
       <Eyebrow style={{ marginTop: 10 }}>Скоро в приложении</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

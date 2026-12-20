@@ -6,6 +6,7 @@ import { searchCities } from '@/data/cities';
 import { useSettings } from '@/storage/settings';
 import { useProfiles } from '@/storage/profiles';
 import { notificationsSupported, rescheduleDaily } from '@/lib/notifications';
+import { checkHealth, normalizeUrl, type Health } from '@/lib/ai/client';
 import { C } from '@/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -29,6 +30,30 @@ export default function SettingsScreen() {
   const [time, setTime] = useState(`${pad(settings.notify.hour)}:${pad(settings.notify.minute)}`);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiUrl, setAiUrl] = useState(settings.ai.url);
+  const [aiCode, setAiCode] = useState(settings.ai.code);
+  const [showCode, setShowCode] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [checking, setChecking] = useState(false);
+  const aiDirty = normalizeUrl(aiUrl) !== settings.ai.url || aiCode.trim() !== settings.ai.code;
+
+  const saveAndCheck = async () => {
+    setChecking(true);
+    setHealth(null);
+    const url = normalizeUrl(aiUrl);
+    const code = aiCode.trim();
+    setAiUrl(url);
+    await update({ ai: { ...settings.ai, url, code } });
+    if (url) setHealth(await checkHealth({ url, code }));
+    setChecking(false);
+  };
+  const healthText = (h: Health): { ok: boolean; text: string } => {
+    if (!h.reachable) return { ok: false, text: h.error ?? 'Сервер недоступен. Пока он не ответит, работает демо-режим.' };
+    if (h.auth === false) return { ok: false, text: 'Сервер найден, но код доступа неверный.' };
+    if (!h.ai) return { ok: false, text: 'Сервер на связи, но на нём не задан ключ ИИ — приложение работает в демо-режиме.' };
+    const l = h.limits;
+    return { ok: true, text: `ИИ подключён ✓${l ? ` Осталось запросов: ${l.remainingHour} из ${l.perHour} в этот час, ${l.remainingDay} из ${l.perDay} за сутки.` : ''}` };
+  };
 
   const applyNotify = async (patch: Partial<typeof settings.notify>) => {
     setBusy(true);
@@ -54,6 +79,66 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Настройки' }} />
+
+      <Card style={{ gap: 12 }}>
+        <Eyebrow>ИИ-сервер</Eyebrow>
+        <P small muted>
+          Глубокий портрет, чат, текст дня, разбор ладоней по фото и Уиджа с ИИ работают через ваш собственный сервер (инструкция — в
+          папке server проекта). Без сервера всё это работает в демо-режиме на готовых текстах.
+        </P>
+        <Row gap={8} style={{ alignItems: 'center' }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: health ? (healthText(health).ok ? C.ok : C.danger) : settings.ai.url && settings.ai.code ? C.gold : C.faint }} />
+          <Text style={{ color: C.text, fontWeight: '700' }}>
+            {health ? (healthText(health).ok ? 'ИИ подключён' : 'Демо-режим') : settings.ai.url && settings.ai.code ? 'Сервер указан' : 'Демо-режим'}
+          </Text>
+        </Row>
+        <Field
+          label="Адрес сервера"
+          value={aiUrl}
+          onChangeText={setAiUrl}
+          placeholder="https://sozvezdie-ai.onrender.com"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+        />
+        <Field
+          label="Код доступа"
+          value={aiCode}
+          onChangeText={setAiCode}
+          placeholder="Тот, что задан в ACCESS_CODE"
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry={!showCode}
+        />
+        <Pressable onPress={() => setShowCode((v) => !v)} hitSlop={6} accessibilityRole="button">
+          <Text style={{ color: C.gold, fontSize: 13, fontWeight: '600' }}>{showCode ? 'Скрыть код' : 'Показать код'}</Text>
+        </Pressable>
+        <Button title={checking ? 'Проверяю…' : aiDirty ? 'Сохранить и проверить связь' : 'Проверить связь'} disabled={checking || !aiUrl.trim()} onPress={saveAndCheck} />
+        {health && <P small style={{ color: healthText(health).ok ? C.ok : C.danger }}>{healthText(health).text}</P>}
+        <Toggle
+          label="Согласие на отправку расчётов"
+          value={settings.ai.consent}
+          onChange={(v) => update({ ai: { ...settings.ai, consent: v } })}
+        />
+        <P small muted>
+          На сервер уходят только имя и результаты расчётов (знаки, числа, кин…). Фамилия, дата, время и место рождения не отправляются;
+          фото ладоней не сохраняются. Если согласие выключено, приложение спросит его перед первым запросом.
+        </P>
+        {(settings.ai.url || settings.ai.code) && (
+          <Pressable
+            onPress={async () => {
+              await update({ ai: { url: '', code: '', consent: settings.ai.consent } });
+              setAiUrl('');
+              setAiCode('');
+              setHealth(null);
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: C.danger, fontSize: 13, fontWeight: '600' }}>Отключить сервер</Text>
+          </Pressable>
+        )}
+      </Card>
 
       <Card style={{ gap: 12 }}>
         <Eyebrow>Город для прогнозов</Eyebrow>

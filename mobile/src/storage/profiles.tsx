@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BirthData } from '@/engine/types';
+import { deleteAiHistory } from './aiHistory';
 
 export type Relation = 'self' | 'partner' | 'family' | 'friend' | 'other';
 
@@ -79,7 +80,13 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     [profiles, persist],
   );
 
-  const remove = useCallback(async (id: string) => persist(profiles.filter((x) => x.id !== id)), [profiles, persist]);
+  const remove = useCallback(
+    async (id: string) => {
+      await persist(profiles.filter((x) => x.id !== id));
+      await deleteAiHistory(id).catch(() => {});
+    },
+    [profiles, persist],
+  );
   const get = useCallback((id: string) => profiles.find((x) => x.id === id), [profiles]);
   const markDisclaimerSeen = useCallback(() => {
     setDisclaimerSeen(true);

@@ -86,6 +86,27 @@ export default function ReadingScreen() {
       {/* Прогноз */}
       <Button title="Прогноз: день, неделя, месяц, год" icon="☽" onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: profile.id } })} />
 
+      {/* ИИ */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {(
+          [
+            { icon: '✧', title: 'Портрет ИИ', sub: 'все 12 систем', path: '/reading/[id]/portrait' },
+            { icon: '❝', title: 'Спросить', sub: 'чат о карте', path: '/reading/[id]/chat' },
+            { icon: '✋', title: 'Ладонь', sub: 'разбор рук', path: '/reading/[id]/palm' },
+          ] as const
+        ).map((t) => (
+          <Pressable key={t.path} onPress={() => router.push({ pathname: t.path, params: { id: profile.id } })} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={t.title}>
+            {({ pressed }) => (
+              <Card style={{ alignItems: 'center', gap: 4, paddingVertical: 14, paddingHorizontal: 6, opacity: pressed ? 0.8 : 1, borderColor: 'rgba(154,127,245,0.45)' }}>
+                <Text style={{ color: '#CDBEFF', fontSize: 24 }}>{t.icon}</Text>
+                <Text style={{ color: C.text, fontWeight: '700', fontSize: 14, textAlign: 'center' }}>{t.title}</Text>
+                <Text style={{ color: C.muted, fontSize: 11, textAlign: 'center' }}>{t.sub}</Text>
+              </Card>
+            )}
+          </Pressable>
+        ))}
+      </View>
+
       {/* Портрет */}
       <Card style={{ gap: 10 }}>
         <SectionTitle title="Общий портрет" icon="✦" />

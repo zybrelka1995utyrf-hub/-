@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Card, Eyebrow, P, Row, SectionTitle } from '@/components/ui';
 import { FORECAST_SYSTEM_NAMES, type DayForecast, type ForecastSystem } from '@/engine/forecast';
@@ -17,7 +18,7 @@ function effectTone(f: { effect: Record<string, number | undefined> }) {
   return s > 1 ? C.ok : s < -1 ? C.danger : C.faint;
 }
 
-export function DayView({ f }: { f: DayForecast }) {
+export function DayView({ f, aiSlot }: { f: DayForecast; aiSlot?: ReactNode }) {
   return (
     <>
       <Card strong style={{ gap: 14 }}>
@@ -41,6 +42,8 @@ export function DayView({ f }: { f: DayForecast }) {
         </View>
         <P>{f.summary}</P>
       </Card>
+
+      {aiSlot}
 
       <Card style={{ gap: 10 }}>
         <SectionTitle title="Что делать" icon="✓" />

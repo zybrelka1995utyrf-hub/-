@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Card, Disclaimer, P, Row, Screen, Segmented } from '@/components/ui';
 import { DayView } from '@/components/forecast/DayView';
+import { DayAiText } from '@/components/ai/DayAiText';
 import { WeekView } from '@/components/forecast/WeekView';
 import { MonthView } from '@/components/forecast/MonthView';
 import { YearView } from '@/components/forecast/YearView';
@@ -139,7 +140,7 @@ export default function ForecastScreen() {
           )}
         </Card>
       ) : r.mode === 'day' ? (
-        <DayView f={r.data} />
+        <DayView f={r.data} aiSlot={<DayAiText key={`${r.data.date.y}-${r.data.date.m}-${r.data.date.d}`} f={r.data} reading={reading} profileId={profile.id} />} />
       ) : r.mode === 'week' ? (
         <WeekView w={r.data} today={today} onDay={openDay} />
       ) : r.mode === 'month' ? (

@@ -38,6 +38,14 @@
         {
           "color": "#D9B65D"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Фото ладони нужно, чтобы сделать разбор. Снимок не сохраняется на сервере.",
+          "cameraPermission": "Камера нужна, чтобы сфотографировать ладонь для разбора. Снимок не сохраняется на сервере.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

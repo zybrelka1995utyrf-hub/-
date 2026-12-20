@@ -1,17 +1,18 @@
-import { useFonts } from 'expo-font';
-import { Stack, ThemeProvider, DarkTheme } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useFonts } from "expo-font";
+import { Stack, ThemeProvider, DarkTheme } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 import {
   CormorantGaramond_500Medium_Italic,
   CormorantGaramond_600SemiBold,
   CormorantGaramond_700Bold,
-} from '@expo-google-fonts/cormorant-garamond';
-import { ProfilesProvider, useProfiles } from '@/storage/profiles';
-import { SettingsProvider, useSettings } from '@/storage/settings';
-import { initNotificationHandler, rescheduleDaily } from '@/lib/notifications';
-import { C, F } from '@/theme';
+} from "@expo-google-fonts/cormorant-garamond";
+import { ProfilesProvider, useProfiles } from "@/storage/profiles";
+import { SettingsProvider, useSettings } from "@/storage/settings";
+import { initNotificationHandler, rescheduleDaily } from "@/lib/notifications";
+import { AiProvider } from "@/lib/ai/AiProvider";
+import { C, F } from "@/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 initNotificationHandler();
@@ -20,10 +21,11 @@ initNotificationHandler();
 function NotificationSync() {
   const { ready, profiles } = useProfiles();
   const { ready: sReady, settings } = useSettings();
-  const self = profiles.find((p) => p.relation === 'self');
+  const self = profiles.find((p) => p.relation === "self");
   const key = `${ready && sReady}:${settings.notify.enabled}:${self?.id}:${self?.updatedAt}`;
   useEffect(() => {
-    if (ready && sReady && settings.notify.enabled) rescheduleDaily(self, settings);
+    if (ready && sReady && settings.notify.enabled)
+      rescheduleDaily(self, settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return null;
@@ -58,22 +60,24 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <ProfilesProvider>
         <SettingsProvider>
-          <NotificationSync />
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: C.bg2 },
-              headerTintColor: C.gold,
-              headerTitleStyle: {
-                fontFamily: F.display,
-                fontSize: 21,
-                color: C.goldLight,
-              },
-              headerShadowVisible: false,
-              contentStyle: { backgroundColor: C.bg },
-              headerBackTitle: 'Назад',
-            }}
-          />
+          <AiProvider>
+            <NotificationSync />
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: C.bg2 },
+                headerTintColor: C.gold,
+                headerTitleStyle: {
+                  fontFamily: F.display,
+                  fontSize: 21,
+                  color: C.goldLight,
+                },
+                headerShadowVisible: false,
+                contentStyle: { backgroundColor: C.bg },
+                headerBackTitle: "Назад",
+              }}
+            />
+          </AiProvider>
         </SettingsProvider>
       </ProfilesProvider>
     </ThemeProvider>
