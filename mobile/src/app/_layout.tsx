@@ -10,6 +10,7 @@ import {
 } from "@expo-google-fonts/cormorant-garamond";
 import { ProfilesProvider, useProfiles } from "@/storage/profiles";
 import { PairsProvider } from "@/storage/pairs";
+import { DataReloadRoot } from "@/storage/reload";
 import { SettingsProvider, useSettings } from "@/storage/settings";
 import { initNotificationHandler, rescheduleDaily } from "@/lib/notifications";
 import { AiProvider } from "@/lib/ai/AiProvider";
@@ -59,30 +60,32 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={theme}>
-      <ProfilesProvider>
-        <PairsProvider>
-          <SettingsProvider>
-            <AiProvider>
-              <NotificationSync />
-              <StatusBar style="light" />
-              <Stack
-                screenOptions={{
-                  headerStyle: { backgroundColor: C.bg2 },
-                  headerTintColor: C.gold,
-                  headerTitleStyle: {
-                    fontFamily: F.display,
-                    fontSize: 21,
-                    color: C.goldLight,
-                  },
-                  headerShadowVisible: false,
-                  contentStyle: { backgroundColor: C.bg },
-                  headerBackTitle: "Назад",
-                }}
-              />
-            </AiProvider>
-          </SettingsProvider>
-        </PairsProvider>
-      </ProfilesProvider>
+      <DataReloadRoot>
+        <ProfilesProvider>
+          <PairsProvider>
+            <SettingsProvider>
+              <AiProvider>
+                <NotificationSync />
+                <StatusBar style="light" />
+                <Stack
+                  screenOptions={{
+                    headerStyle: { backgroundColor: C.bg2 },
+                    headerTintColor: C.gold,
+                    headerTitleStyle: {
+                      fontFamily: F.display,
+                      fontSize: 21,
+                      color: C.goldLight,
+                    },
+                    headerShadowVisible: false,
+                    contentStyle: { backgroundColor: C.bg },
+                    headerBackTitle: "Назад",
+                  }}
+                />
+              </AiProvider>
+            </SettingsProvider>
+          </PairsProvider>
+        </ProfilesProvider>
+      </DataReloadRoot>
     </ThemeProvider>
   );
 }

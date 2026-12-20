@@ -7,6 +7,7 @@ import { useSettings } from '@/storage/settings';
 import { useProfiles } from '@/storage/profiles';
 import { notificationsSupported, rescheduleDaily } from '@/lib/notifications';
 import { checkHealth, normalizeUrl, type Health } from '@/lib/ai/client';
+import { BackupCard } from '@/components/BackupCard';
 import { C } from '@/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -229,6 +230,7 @@ export default function SettingsScreen() {
           </>
         )}
       </Card>
+      <BackupCard />
     </Screen>
   );
 }

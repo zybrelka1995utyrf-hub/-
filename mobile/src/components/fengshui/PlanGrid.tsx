@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Image, PanResponder, Pressable, Text, View } from 'react-native';
 import type { Side } from '@/engine/fengshui';
 import type { Space } from '@/storage/pairs';
 import { C } from '@/theme';
@@ -17,6 +17,40 @@ const LABEL_POS: Record<Side, object> = {
   right: { right: -2, top: '50%', transform: [{ translateX: 40 }, { translateY: -8 }, { rotate: '90deg' }], width: 80, alignItems: 'center' },
 };
 
+type Grid = Space['grid'];
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+
+/** Обработчик жестов создаётся один раз; актуальные колбэки подставляются после каждой отрисовки */
+function makeResponder() {
+  let cur = { onStart: () => {}, onMove: (_dx: number, _dy: number) => {} };
+  const pr = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => cur.onStart(),
+    onPanResponderMove: (_, g) => cur.onMove(g.dx, g.dy),
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+  });
+  return { pr, cb: { set: (c: typeof cur) => (cur = c) } };
+}
+
+/** Ручка, которую тянут пальцем (или мышью в браузере) */
+function Handle({ onStart, onMove, label, icon, style }: { onStart: () => void; onMove: (dx: number, dy: number) => void; label: string; icon: string; style: object }) {
+  const [{ pr, cb: setCb }] = useState(makeResponder);
+  useEffect(() => {
+    setCb.set({ onStart, onMove });
+  });
+  return (
+    <View
+      {...pr.panHandlers}
+      accessibilityLabel={label}
+      style={[{ position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg, cursor: 'grab' } as object, style]}
+    >
+      <Text style={{ color: C.bg, fontWeight: '900', fontSize: 15 }}>{icon}</Text>
+    </View>
+  );
+}
+
 /**
  * План помещения с сеткой 3×3 поверх. Без плана — просто сетка.
  * Подсвечены стороны: фасад (золото) и вход (фиолетовый).
@@ -31,6 +65,7 @@ export function PlanGrid({
   onCell,
   renderCell,
   cellLabel,
+  onGridChange,
   dim = 0.35,
 }: {
   plan: Space['plan'];
@@ -42,6 +77,8 @@ export function PlanGrid({
   onCell?: (i: number) => void;
   renderCell: (i: number) => ReactNode;
   cellLabel?: (i: number) => string;
+  /** Если задано — сетку можно двигать и растягивать ручками */
+  onGridChange?: (g: Grid) => void;
   /** Затемнение клеток, чтобы текст читался поверх плана */
   dim?: number;
 }) {
@@ -53,6 +90,25 @@ export function PlanGrid({
   const gy = g.y * H;
   const gw = g.w * W;
   const gh = g.h * H;
+  const start = useRef<Grid>(g);
+  const begin = () => {
+    start.current = grid;
+  };
+  const moveBy = (dx: number, dy: number) => {
+    const s0 = start.current;
+    onGridChange?.({ ...s0, x: clamp(s0.x + dx / W, 0, 1 - s0.w), y: clamp(s0.y + dy / H, 0, 1 - s0.h) });
+  };
+  const resizeBR = (dx: number, dy: number) => {
+    const s0 = start.current;
+    onGridChange?.({ ...s0, w: clamp(s0.w + dx / W, 0.2, 1 - s0.x), h: clamp(s0.h + dy / H, 0.2, 1 - s0.y) });
+  };
+  const resizeTL = (dx: number, dy: number) => {
+    const s0 = start.current;
+    const x = clamp(s0.x + dx / W, 0, s0.x + s0.w - 0.2);
+    const y = clamp(s0.y + dy / H, 0, s0.y + s0.h - 0.2);
+    onGridChange?.({ x, y, w: s0.x + s0.w - x, h: s0.y + s0.h - y });
+  };
+  const editable = !!plan && !!onGridChange;
   return (
     <View style={{ width, height: H + pad * 2, padding: pad }}>
       <View style={{ width: W, height: H, borderRadius: 8, overflow: 'visible' }}>
@@ -96,6 +152,13 @@ export function PlanGrid({
             <View style={[{ position: 'absolute' }, LABEL_POS[entranceSide]]} pointerEvents="none">
               <Text style={{ color: C.violet, fontSize: 11, fontWeight: '800' }}>ВХОД</Text>
             </View>
+          )}
+          {editable && (
+            <>
+              <Handle label="Перетащить сетку" icon="✥" onStart={begin} onMove={moveBy} style={{ right: -17, top: -17 }} />
+              <Handle label="Растянуть сетку от правого нижнего угла" icon="⤡" onStart={begin} onMove={resizeBR} style={{ right: -17, bottom: -17 }} />
+              <Handle label="Растянуть сетку от левого верхнего угла" icon="⤡" onStart={begin} onMove={resizeTL} style={{ left: -17, top: -17 }} />
+            </>
           )}
         </View>
       </View>

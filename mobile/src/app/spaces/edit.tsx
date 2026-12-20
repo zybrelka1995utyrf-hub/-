@@ -166,7 +166,7 @@ function SpaceForm({ initial, isNew }: { initial: Space; isNew: boolean }) {
         </Row>
         {plan && (
           <View style={{ gap: 8 }}>
-            <P small>Совместите сетку с контуром помещения: она делит его на 9 секторов.</P>
+            <P small>Совместите сетку с контуром помещения: она делит его на 9 секторов. Тяните золотые ручки на плане ниже (✥ — сдвинуть, ⤡ — растянуть) или пользуйтесь кнопками.</P>
             <Row gap={6} style={{ flexWrap: 'wrap' }}>
               <SmallBtn label="←" a11y="Сдвинуть сетку влево" onPress={() => move(-STEP, 0)} />
               <SmallBtn label="→" a11y="Сдвинуть сетку вправо" onPress={() => move(STEP, 0)} />
@@ -235,6 +235,7 @@ function SpaceForm({ initial, isNew }: { initial: Space; isNew: boolean }) {
           entranceSide={entranceSide}
           selected={cell}
           onCell={setCell}
+          onGridChange={setGrid}
           cellLabel={(i) => `Клетка ${i + 1}${sectors ? `, ${SECTOR_NAMES[sectors[i]]}` : ''}`}
           renderCell={(i) => (
             <View style={{ alignItems: 'center', gap: 2 }}>

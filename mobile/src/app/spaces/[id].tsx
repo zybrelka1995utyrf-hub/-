@@ -40,12 +40,13 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const statusColor = (s: string) => (s === 'prosperous' ? C.ok : s === 'growing' ? C.goldLight : s === 'retreating' ? C.muted : C.danger);
+const cellTintOnPlan = (score: number) => (score >= 0.5 ? 'rgba(28,72,56,0.86)' : score > -1 ? 'rgba(18,15,38,0.82)' : 'rgba(92,30,52,0.86)');
 const cellTint = (score: number) => (score >= 2 ? 'rgba(127,203,164,0.28)' : score >= 0.5 ? 'rgba(127,203,164,0.14)' : score > -1 ? 'rgba(18,15,38,0.45)' : 'rgba(226,118,143,0.22)');
 const roomIcons = (s: SectorAdvice) => s.rooms.map((r) => ROOM_TYPES.find((x) => x.key === r)!.icon).join(' ');
 
-function StarCell({ s, hasChart }: { s: SectorAdvice; hasChart: boolean }) {
+function StarCell({ s, hasChart, onPlan }: { s: SectorAdvice; hasChart: boolean; onPlan?: boolean }) {
   return (
-    <View style={{ width: '100%', height: '100%', backgroundColor: cellTint(s.score), alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
+    <View style={{ width: '100%', height: '100%', backgroundColor: onPlan ? cellTintOnPlan(s.score) : cellTint(s.score), alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
       <Row style={{ justifyContent: 'space-between', width: '100%', paddingHorizontal: 6 }}>
         <Text style={{ color: hasChart ? statusColor(s.mStatus) : C.faint, fontWeight: '800', fontSize: 15 }}>{hasChart ? s.mountain : ''}</Text>
         <Text style={{ color: C.goldLight, fontWeight: '800', fontSize: 11 }}>{s.sector}</Text>
@@ -149,7 +150,7 @@ function StarsTab({ space, a, alt, setAlt, yearMode, setYearMode, width }: {
           onCell={setSel}
           cellLabel={(i) => `Сектор ${SECTOR_NAMES[a.sectors[i].sector]}: ${a.sectors[i].title}`}
           dim={0}
-          renderCell={(i) => <StarCell s={a.sectors[i]} hasChart={hasChart} />}
+          renderCell={(i) => <StarCell s={a.sectors[i]} hasChart={hasChart} onPlan={overPlan && !!space.plan} />}
         />
         <P muted small>
           {hasChart ? 'В клетке: слева вверху — звезда горы, справа — звезда воды, в центре — базовая, фиолетовая — звезда года. ' : ''}
