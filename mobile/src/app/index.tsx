@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Button, Card, Chip, Disclaimer, Eyebrow, H1, H2, P, Row, Screen } from '@/components/ui';
-import { RELATIONS, useProfiles, type Profile } from '@/storage/profiles';
+import { RELATIONS, SAMPLE_PROFILE, useProfiles, type Profile } from '@/storage/profiles';
 import { planetLongitude, signOf } from '@/engine/astro';
 import { SIGNS } from '@/engine/data/signs';
 import { birthUtc } from '@/engine/util';
@@ -196,7 +196,7 @@ function ProfileCard({ p }: { p: Profile }) {
 }
 
 export default function Home() {
-  const { profiles, ready, disclaimerSeen, markDisclaimerSeen } = useProfiles();
+  const { profiles, ready, disclaimerSeen, markDisclaimerSeen, save } = useProfiles();
   const self = profiles.find((p) => p.relation === 'self');
   const { pairs, spaces } = usePairs();
   return (
@@ -251,6 +251,18 @@ export default function Home() {
             ))}
           </Row>
           <Button title="Создать профиль" icon="＋" onPress={() => router.push('/profile')} style={{ alignSelf: 'stretch' }} />
+          <Button
+            title="Посмотреть на примере"
+            variant="ghost"
+            onPress={async () => {
+              const p = await save(SAMPLE_PROFILE);
+              router.push({ pathname: '/reading/[id]', params: { id: p.id } });
+            }}
+            style={{ alignSelf: 'stretch' }}
+          />
+          <P muted style={{ textAlign: 'center', fontSize: 13 }}>
+            Пример — вымышленный человек. Его профиль можно удалить в любой момент.
+          </P>
         </Card>
       ) : (
         <View style={{ gap: 10 }}>

@@ -23,6 +23,21 @@ export interface Profile {
   updatedAt: string;
 }
 
+/** Вымышленный профиль для кнопки «Посмотреть на примере» */
+export const SAMPLE_PROFILE: Omit<Profile, 'id' | 'createdAt' | 'updatedAt'> = {
+  relation: 'other',
+  tzAuto: true,
+  birth: {
+    lastName: 'Пример',
+    firstName: 'Анна',
+    middleName: '',
+    gender: 'f',
+    date: { y: 1992, m: 5, d: 14 },
+    time: { h: 8, min: 30 },
+    place: { name: 'Москва', lat: 55.7558, lon: 37.6173, tz: 'Europe/Moscow', utcOffset: 4 },
+  },
+};
+
 const KEY = 'sozvezdie.profiles.v1';
 const DISCLAIMER_KEY = 'sozvezdie.disclaimer.v1';
 
