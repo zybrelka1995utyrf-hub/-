@@ -1,0 +1,8 @@
+# Веб-демо «Созвездия» на Netlify: собирается из папки mobile
+[build]
+  base = "mobile"
+  command = "npm run build:netlify"
+  publish = "dist-demo"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -2,11 +2,17 @@
 // Запуск: npm run build:demo  → папка dist-demo/
 // Expo собирает с заглушкой базового пути /__SB__, а здесь она заменяется
 // на путь, вычисляемый в браузере при загрузке (window.__SB).
+//
+// --root: сайт живёт в корне домена (Netlify и т. п.). Пути становятся
+// абсолютными, а _redirects отдаёт index.html на любой адрес, чтобы
+// обновление страницы на внутреннем экране не ломало приложение.
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync, readdirSync, rmSync, statSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
-const out = process.argv[2] ?? "dist-demo";
+const args = process.argv.slice(2);
+const root = args.includes("--root");
+const out = args.find((a) => !a.startsWith("--")) ?? "dist-demo";
 rmSync(out, { recursive: true, force: true });
 execSync(`npx expo export --platform web --output-dir ${out}`, {
   stdio: "inherit",
@@ -32,16 +38,17 @@ for (const file of walk(join(out, "bundle"))) {
 
 const indexPath = join(out, "index.html");
 let html = readFileSync(indexPath, "utf8")
-  .replaceAll('"/__SB__/_expo/', '"bundle/')
-  .replaceAll('"/__SB__/', '"')
+  .replaceAll('"/__SB__/_expo/', root ? '"/bundle/' : '"bundle/')
+  .replaceAll('"/__SB__/', root ? '"/' : '"')
   .replace('<html lang="en">', '<html lang="ru">')
   .replace(
     "<title>Созвездие</title>",
     `<title>Созвездие</title>
     <meta name="claude:search" content="Демо мобильного приложения «Созвездие»: натальная карта, нумерология, Бацзы, Human Design, совместимость пар и фэн-шуй дома в одном разборе. Тёмно-синий интерфейс с золотом, как на телефоне. Похоже на астрологическое приложение или гороскоп." />
     <meta name="theme-color" content="#0A0E27" />
-    <script>window.__SB = location.pathname.replace(/\\/(index\\.html)?$/, "");</script>`,
+    <script>${root ? 'window.__SB = "";' : 'window.__SB = location.pathname.replace(/\\/(index\\.html)?$/, "");'}</script>`,
   );
 if (html.includes("__SB__")) throw new Error("index.html: заглушка базового пути осталась");
 writeFileSync(indexPath, html);
+if (root) writeFileSync(join(out, "_redirects"), "/*  /index.html  200\n");
 console.log(`демо готово: ${out} (замен в бандле: ${replaced})`);

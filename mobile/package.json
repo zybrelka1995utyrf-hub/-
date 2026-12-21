@@ -53,7 +53,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "tsx src/engine/tests/astro.test.ts && tsx src/engine/tests/chinese.test.ts && tsx src/engine/tests/misc.test.ts && tsx src/engine/tests/synthesis.test.ts && tsx src/engine/tests/forecast.test.ts && tsx src/engine/tests/stage3.test.ts && tsx src/engine/tests/stage4.test.ts && tsx src/engine/tests/compat.test.ts && tsx src/engine/tests/fengshui.test.ts && tsx src/engine/tests/stage5ai.test.ts && tsx src/engine/tests/polish.test.ts",
-    "build:demo": "node scripts/build-demo.mjs"
+    "build:demo": "node scripts/build-demo.mjs",
+    "build:netlify": "node scripts/build-demo.mjs dist-demo --root"
   },
   "private": true
 }
