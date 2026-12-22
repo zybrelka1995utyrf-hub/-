@@ -83,8 +83,11 @@ export default function ReadingScreen() {
         </Row>
       </Card>
 
+      {/* Подробная консультация */}
+      <Button title="Подробная консультация: читать или слушать" icon="❖" onPress={() => router.push({ pathname: '/reading/[id]/consult', params: { id: profile.id } })} />
+
       {/* Прогноз */}
-      <Button title="Прогноз: день, неделя, месяц, год" icon="☽" onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: profile.id } })} />
+      <Button title="Прогноз: день, неделя, месяц, год" icon="☽" variant="ghost" onPress={() => router.push({ pathname: '/reading/[id]/forecast', params: { id: profile.id } })} />
 
       <Button title="Совместимость с другим человеком" icon="♡" variant="ghost" onPress={() => router.push({ pathname: '/pairs/new', params: { a: profile.id } })} />
 

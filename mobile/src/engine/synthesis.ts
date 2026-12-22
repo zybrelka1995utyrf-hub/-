@@ -5,7 +5,7 @@ import { computeMatrix, type MatrixResult } from './matrix';
 import { computeBazi, computeChinese, computeKua, type BaziResult, type ChineseResult, type KuaResult } from './chinese';
 import { computeKabbalah, type KabbalahResult } from './kabbalah';
 import { computeHumanDesign, type HDResult } from './humandesign';
-import { ELEMENT_NAMES, ELEMENT_TEXT, SIGNS } from './data/signs';
+import { ELEMENT_NAMES, ELEMENT_TEXT, SIGNS, inSign } from './data/signs';
 import { NUMBERS, PSYCHO_CELLS } from './data/numbers';
 import { ARCANA } from './data/arcana';
 import { ANIMALS, CH_ELEMENTS, KUA_INFO, STEMS, animalTitle } from './data/chinese';
@@ -218,8 +218,8 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
 
   // ---------- Качества ----------
   const contrib: { system: SystemKey; label: string; q: QualityVector; w: number }[] = [
-    { system: 'astrology', label: `Солнце в ${sunSign.loc}`, q: sunSign.q, w: 3 },
-    { system: 'astrology', label: `Луна в ${moonSign.loc}`, q: moonSign.q, w: astro.timeKnown ? 2 : 1.5 },
+    { system: 'astrology', label: `Солнце ${inSign(sunSign)}`, q: sunSign.q, w: 3 },
+    { system: 'astrology', label: `Луна ${inSign(moonSign)}`, q: moonSign.q, w: astro.timeKnown ? 2 : 1.5 },
     { system: 'numerology', label: `Число судьбы ${num.lifePath}`, q: NUMBERS[num.lifePath].q, w: 3 },
     { system: 'numerology', label: `Число имени ${num.expression}`, q: NUMBERS[num.expression].q, w: 2 },
     { system: 'numerology', label: `Число души ${num.soul}`, q: NUMBERS[num.soul].q, w: 1.5 },
@@ -246,7 +246,7 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
     const l = LOSHU_LINES.find((x) => x.key === k)!;
     contrib.push({ system: 'loshu', label: l.full.name, q: l.full.q, w: 0.5 });
   });
-  if (ascSign) contrib.push({ system: 'astrology', label: `Асцендент в ${ascSign.loc}`, q: ascSign.q, w: 2 });
+  if (ascSign) contrib.push({ system: 'astrology', label: `Асцендент ${inSign(ascSign)}`, q: ascSign.q, w: 2 });
   (Object.keys(astro.elements) as WesternElement[]).forEach((e) => {
     const excess = (astro.elements[e] - 25) / 25;
     if (excess > 0.2) contrib.push({ system: 'astrology', label: `Акцент стихии ${ELEMENT_NAMES[e]}`, q: WEST_Q[e], w: excess });
@@ -387,9 +387,9 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
       key: 'character', title: 'Характер', icon: '✦',
       summary: `Ядро вашей личности — ${q1.label.toLowerCase()} и ${q2.label.toLowerCase()}: ${QUALITIES[q1.key].text}, ${QUALITIES[q2.key].text}.`,
       items: [
-        { system: 'astrology', label: `Солнце в ${sunSign.loc}`, text: sunSign.character },
-        ...(ascSign ? [{ system: 'astrology' as const, label: `Асцендент в ${ascSign.loc}`, text: `Так вас видят при первой встрече: ${ascSign.keywords}.` }] : []),
-        { system: 'astrology', label: `Луна в ${moonSign.loc}`, text: `Ваш внутренний мир и эмоции: ${moonSign.keywords}.${astro.timeKnown ? '' : ' (Без времени рождения знак Луны может быть неточным.)'}` },
+        { system: 'astrology', label: `Солнце ${inSign(sunSign)}`, text: sunSign.character },
+        ...(ascSign ? [{ system: 'astrology' as const, label: `Асцендент ${inSign(ascSign)}`, text: `Так вас видят при первой встрече: ${ascSign.keywords}.` }] : []),
+        { system: 'astrology', label: `Луна ${inSign(moonSign)}`, text: `Ваш внутренний мир и эмоции: ${moonSign.keywords}.${astro.timeKnown ? '' : ' (Без времени рождения знак Луны может быть неточным.)'}` },
         { system: 'numerology', label: `Число судьбы ${num.lifePath} — ${NUMBERS[num.lifePath].title}`, text: NUMBERS[num.lifePath].character },
         { system: 'matrix', label: `Личность: ${matrix.a} — ${ARCANA[matrix.a].name}`, text: `В плюсе: ${ARCANA[matrix.a].plus}. В минусе: ${ARCANA[matrix.a].minus}.` },
         { system: 'chinese', label: animalTitle(chinese.animal, chinese.element), text: animal.character },
@@ -409,8 +409,8 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
             ? 'Партнёрство — одна из главных тем вашей жизни: вы умеете любить глубоко и заботливо, важно не терять в отношениях себя.'
             : 'В любви вы цените искренность и уважение; отношения складываются лучше, когда в них есть общее дело и общие цели.',
       items: [
-        { system: 'astrology', label: `Венера в ${SIGNS[venus.sign].loc}`, text: SIGNS[venus.sign].love },
-        ...(astro.cusps ? [{ system: 'astrology' as const, label: `VII дом в ${SIGNS[signOf(astro.cusps[6])].loc}`, text: `В партнёре вас притягивают качества: ${SIGNS[signOf(astro.cusps[6])].keywords}.` }] : []),
+        { system: 'astrology', label: `Венера ${inSign(SIGNS[venus.sign])}`, text: SIGNS[venus.sign].love },
+        ...(astro.cusps ? [{ system: 'astrology' as const, label: `VII дом ${inSign(SIGNS[signOf(astro.cusps[6])])}`, text: `В партнёре вас притягивают качества: ${SIGNS[signOf(astro.cusps[6])].keywords}.` }] : []),
         { system: 'numerology', label: `Число души ${num.soul}`, text: NUMBERS[num.soul].love },
         { system: 'chinese', label: animal.name, text: `${animal.love} Лучшая совместимость: ${animal.best.map((i) => ANIMALS[i].name).join(', ')}.` },
         { system: 'vedic', label: `Венера в знаке ${RASHIS[vp(vedic, 'venus').sign].name}${vedic.timeKnown ? `, навамша ${RASHIS[vp(vedic, 'venus').navamsa].name}` : ''}`, text: vedic.mangalDosha.present && !vedic.mangalDosha.cancelled ? 'В карте есть Мангал-доша: страстный и требовательный характер в отношениях, важно выбирать партнёра с похожим темпераментом.' : 'Карта отношений по Джйотиш без серьёзных дош: гармония строится через взаимное уважение.' },
@@ -424,8 +424,8 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
       summary: `Лучше всего вы раскрываетесь там, где ценятся ${q1.label.toLowerCase()} и ${q3.label.toLowerCase()}: работа должна давать простор для ваших сильных сторон, а не только стабильный доход.`,
       items: [
         mcSign
-          ? { system: 'astrology', label: `Середина неба в ${mcSign.loc}`, text: mcSign.career }
-          : { system: 'astrology', label: `Солнце в ${sunSign.loc}`, text: sunSign.career },
+          ? { system: 'astrology', label: `Середина неба ${inSign(mcSign)}`, text: mcSign.career }
+          : { system: 'astrology', label: `Солнце ${inSign(sunSign)}`, text: sunSign.career },
         { system: 'numerology', label: `Число имени ${num.expression} — ${NUMBERS[num.expression].title}`, text: NUMBERS[num.expression].career },
         { system: 'matrix', label: `Канал денег: ${ARCANA[matrix.points.find((p) => p.key === 'money')!.value].name}`, text: `Достаток приходит через: ${ARCANA[matrix.points.find((p) => p.key === 'money')!.value].plus}.` },
         { system: 'chinese', label: animal.name, text: animal.career },
@@ -440,7 +440,7 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
       key: 'health', title: 'Здоровье и ресурс', icon: '❋',
       summary: 'Традиции говорят о ресурсе и чувствительных зонах символически. Это повод прислушаться к себе, а не медицинская рекомендация.',
       items: [
-        { system: 'astrology', label: `Солнце в ${sunSign.loc}`, text: `Знаку традиционно соответствуют ${sunSign.body}. Ресурс восполняет стихия ${ELEMENT_NAMES[sunSign.element]}: ${ELEMENT_TEXT[sunSign.element]}.` },
+        { system: 'astrology', label: `Солнце ${inSign(sunSign)}`, text: `Знаку традиционно соответствуют ${sunSign.body}. Ресурс восполняет стихия ${ELEMENT_NAMES[sunSign.element]}: ${ELEMENT_TEXT[sunSign.element]}.` },
         { system: 'bazi', label: `Стихия ${CH_ELEMENTS[dmEl].name}`, text: `В китайской традиции вашу стихию связывают с органами: ${CH_ELEMENTS[dmEl].organ}. ${bazi.strength === 'weak' ? 'Владыка дня слабый — важны отдых и восполнение сил.' : bazi.strength === 'strong' ? 'Владыка дня сильный — энергии много, ей нужен выход в движении.' : 'Стихии в балансе.'}` },
         { system: 'numerology', label: 'Квадрат Пифагора: здоровье', text: PSYCHO_CELLS[3].levels[cellLevel(num.psychomatrix.counts[3])] + ' ' + PSYCHO_CELLS[1].levels[cellLevel(num.psychomatrix.counts[1])] },
         { system: 'humandesign', label: hd.defined.includes('sacral') ? 'Определённый Сакрал' : 'Открытый Сакрал', text: hd.defined.includes('sacral') ? CENTERS.sacral.defined : CENTERS.sacral.open },
@@ -451,7 +451,7 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
       key: 'path', title: 'Путь и предназначение', icon: '☊',
       summary: `Ваш путь — развивать ${QUALITIES[ranked[ranked.length - 1].key].acc}, опираясь на сильные стороны: ${q1.label.toLowerCase()} и ${q2.label.toLowerCase()}.`,
       items: [
-        { system: 'astrology', label: `Северный узел в ${SIGNS[node.sign].loc}`, text: SIGNS[node.sign].path },
+        { system: 'astrology', label: `Северный узел ${inSign(SIGNS[node.sign])}`, text: SIGNS[node.sign].path },
         { system: 'numerology', label: `Число судьбы ${num.lifePath}`, text: NUMBERS[num.lifePath].path },
         { system: 'matrix', label: `Предназначение: ${ARCANA[matrix.personal].name} → ${ARCANA[matrix.social].name} → ${ARCANA[matrix.spiritual].name}`, text: `Личное (до ~40 лет): ${ARCANA[matrix.personal].plus}. Социальное: ${ARCANA[matrix.social].plus}. Духовное: ${ARCANA[matrix.spiritual].plus}.` },
         { system: 'kabbalah', label: `Сефира ${SEPHIROT[kabbalah.nameSephirah].name} — ${SEPHIROT[kabbalah.nameSephirah].meaning}`, text: SEPHIROT[kabbalah.nameSephirah].text },
@@ -467,7 +467,7 @@ export function synthesize(r: Parts, now = new Date()): Synthesis {
     `${birth.firstName || 'Ваш'}${birth.firstName ? ', ваш' : ''} общий портрет собран из двенадцати систем. ` +
     `Сильнее всего в нём звучат ${q1.label.toLowerCase()}, ${q2.label.toLowerCase()} и ${q3.label.toLowerCase()}. ` +
     `Ведущая стихия — ${ELEMENT_NAMES[dominantElement]}: ${ELEMENT_TEXT[dominantElement]}. ` +
-    `Солнце в ${sunSign.loc}, число судьбы ${num.lifePath} («${NUMBERS[num.lifePath].title}»), год ${animal.gen}, ` +
+    `Солнце ${inSign(sunSign)}, число судьбы ${num.lifePath} («${NUMBERS[num.lifePath].title}»), год ${animal.gen}, ` +
     `аркан личности ${ARCANA[matrix.a].name}, кин «${tzolkin.name}», накшатра ${nak.name} и тип «${TYPES[hd.type].name}» складываются в образ человека, ` +
     `для которого главное — ${QUALITIES[q1.key].text}.`;
 

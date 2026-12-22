@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import type { Reading } from '@/engine/synthesis';
 import { signOf } from '@/engine/astro';
-import { ELEMENT_NAMES, MODALITY_NAMES, MODALITY_TEXT, SIGNS } from '@/engine/data/signs';
+import { ELEMENT_NAMES, MODALITY_NAMES, MODALITY_TEXT, SIGNS, inSign } from '@/engine/data/signs';
 import { ANGLE_NAMES, ASPECT_INFO, HOUSES, PLANETS } from '@/engine/data/planets';
 import { formatDeg } from '@/engine/util';
 import { Accordion, Card, P, SectionTitle } from '@/components/ui';
@@ -60,7 +60,7 @@ export function AstrologyDetail({ r, chart }: { r: Reading; chart: number }) {
         {a.planets.map((p) => (
           <View key={p.key} style={{ gap: 2 }}>
             <Text style={{ color: C.goldLight, fontWeight: '700' }}>
-              {PLANETS[p.key].name} в {SIGNS[p.sign].loc}
+              {PLANETS[p.key].name} {inSign(SIGNS[p.sign])}
               {p.house ? `, ${HOUSES[p.house - 1].name} дом` : ''}
             </Text>
             <P small>
