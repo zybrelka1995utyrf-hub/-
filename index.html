@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Прятки для отдыха</title>
+<meta name="claude:search" content="Расслабляющая мультяшная игра-наблюдение на русском: маленькие человечки сами играют в прятки, одни ищут, другие прячутся за мебелью, в кустах или под коробкой. Зритель смотрит, тыкает в человечков и предметы, выбирает карту (дом, лес, пляж, ночной офис), число игроков, скорость, имена и шапки. Антистресс, hide and seek, idle ambient toy, виртуальный аквариум.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="Человечки играют в прятки"></canvas>
+<header>
+  <div id="status"><h1>Прятки</h1><p id="line">Прячутся…</p><i><b id="bar"></b></i></div>
+  <nav aria-label="Управление">
+    <button id="pause" aria-label="Пауза" title="Пауза (пробел)"><svg viewBox="0 0 24 24"><path class="a" d="M8 5v14M16 5v14"/><path class="b" d="M8 5l11 7-11 7z"/></svg></button>
+    <button id="mute" aria-label="Выключить звук" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path class="a" d="M16 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/><path class="b" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+    <button id="full" aria-label="Во весь экран" title="Во весь экран (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="open" aria-label="Настройки" title="Настройки"><svg viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.700"/><circle cx="9" cy="17" r="2.700"/></svg></button>
+  </nav>
+</header>
+<p id="banner" role="status"></p>
+<footer id="maps" role="group" aria-label="Выбор карты"></footer>
+
+<dialog id="settings" aria-labelledby="st">
+  <div class="top"><h2 id="st">Настройки</h2><button id="close" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <section>
+    <div class="row"><span id="ls">Ищут</span><div class="step" role="group" aria-labelledby="ls"><button data-n="seek" data-d="-1" aria-label="Меньше ищущих">−</button><output id="nseek">2</output><button data-n="seek" data-d="1" aria-label="Больше ищущих">+</button></div></div>
+    <div class="row"><span id="lh">Прячутся</span><div class="step" role="group" aria-labelledby="lh"><button data-n="hide" data-d="-1" aria-label="Меньше прячущихся">−</button><output id="nhide">2</output><button data-n="hide" data-d="1" aria-label="Больше прячущихся">+</button></div></div>
+    <p class="note">Если изменить число человечков, начнётся новый раунд. После каждого раунда роли меняются.</p>
+    <div class="row"><span id="lv">Скорость</span><div class="seg" id="speed" role="group" aria-labelledby="lv"><button data-v="0.6">Медленно</button><button data-v="1">Обычно</button><button data-v="1.7">Быстро</button></div></div>
+  </section>
+  <section>
+    <h3>Звук</h3>
+    <label class="row" for="volume"><span>Громкость</span><input type="range" id="volume" min="0" max="100"></label>
+    <label class="row" for="s-music"><span>Музыка</span><input type="checkbox" id="s-music"></label>
+    <label class="row" for="s-nature"><span>Фон места</span><input type="checkbox" id="s-nature"></label>
+    <label class="row" for="s-fx"><span>Шаги, смех и чихи</span><input type="checkbox" id="s-fx"></label>
+  </section>
+  <section>
+    <h3>Человечки</h3>
+    <div id="faces" role="group" aria-label="Кого меняем"></div>
+    <label class="field" for="pname">Имя<input id="pname" maxlength="12" autocomplete="off" spellcheck="false"></label>
+    <p class="field" id="lc">Цвет</p><div id="colors" role="group" aria-labelledby="lc"></div>
+    <p class="field" id="lt">Шапка</p><div id="hats" role="group" aria-labelledby="lt"></div>
+    <div class="two"><button id="dice" class="wide">Случайный вид</button><button id="reset" class="wide">Вернуть всех как было</button></div>
+  </section>
+</dialog>
+<script src="js/maps.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
