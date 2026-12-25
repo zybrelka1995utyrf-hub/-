@@ -11,7 +11,8 @@ import { latestPalm, newId, useAiHistory, type PalmRecord } from '@/storage/aiHi
 import { DEMO_NOTES, errorText, useAi } from '@/lib/ai/AiProvider';
 import { AiError, streamAi } from '@/lib/ai/client';
 import { buildAiContext } from '@/lib/ai/context';
-import { pickPhoto, type Photo } from '@/lib/ai/images';
+import type { Photo } from '@/lib/ai/images';
+import { PhotoButton } from '@/components/PhotoButton';
 import { PALM_QUESTIONS, buildPalmReading, isCompletePalm, palmMarkdown, parsePalmMarkup, type PalmAnswers, type PalmKey } from '@/engine/palm';
 import { C, R } from '@/theme';
 
@@ -83,10 +84,8 @@ export default function PalmScreen() {
     reset();
   };
 
-  const take = async (slot: 'dominant' | 'other', source: 'camera' | 'library') => {
-    setError(null);
-    const r = await pickPhoto(source);
-    if (r.error) setError(r.error);
+  const took = (slot: 'dominant' | 'other', r: { photo?: Photo; error?: string }) => {
+    setError(r.error ?? null);
     if (r.photo) setPhotos((p) => ({ ...p, [slot]: r.photo }));
   };
 
@@ -280,8 +279,16 @@ export default function PalmScreen() {
                   </View>
                 )}
                 <Row gap={8}>
-                  <Button title={ph ? 'Переснять' : 'Камера'} icon="◉" variant={ph ? 'ghost' : 'primary'} style={{ flex: 1 }} onPress={() => take(slot, 'camera')} disabled={busy} />
-                  <Button title="Галерея" variant="ghost" style={{ flex: 1 }} onPress={() => take(slot, 'library')} disabled={busy} />
+                  <PhotoButton
+                    source="camera"
+                    title={ph ? 'Переснять' : 'Камера'}
+                    icon="◉"
+                    variant={ph ? 'ghost' : 'primary'}
+                    style={{ flex: 1 }}
+                    disabled={busy}
+                    onResult={(r) => took(slot, r)}
+                  />
+                  <PhotoButton source="library" title="Галерея" variant="ghost" style={{ flex: 1 }} disabled={busy} onResult={(r) => took(slot, r)} />
                 </Row>
               </Card>
             );

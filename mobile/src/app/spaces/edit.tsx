@@ -5,7 +5,8 @@ import { Button, Card, Chip, Eyebrow, Field, P, Row, Screen, Segmented, Toggle }
 import { PlanGrid } from '@/components/fengshui/PlanGrid';
 import { CompassMeter } from '@/components/fengshui/Compass';
 import { cellSectors, flyingStarChart, mountainOf, PERIOD_YEARS, periodOf, ROOM_TYPES, SECTOR_NAMES, type RoomType, type Side } from '@/engine/fengshui';
-import { pickPhoto } from '@/lib/ai/images';
+import type { Photo } from '@/lib/ai/images';
+import { PhotoButton } from '@/components/PhotoButton';
 import { deletePlan, storePlan } from '@/lib/planStore';
 import { confirmDelete } from '@/lib/confirm';
 import { DEFAULT_GRID, emptyRooms, newSpaceId, SPACE_KINDS, usePairs, type Space, type SpaceKind } from '@/storage/pairs';
@@ -77,8 +78,7 @@ function SpaceForm({ initial, isNew }: { initial: Space; isNew: boolean }) {
   const mtn = degValid ? mountainOf(degNum!) : null;
   const warnings = degValid ? flyingStarChart(9, degNum!).warnings : [];
 
-  const choosePlan = async (src: 'camera' | 'library') => {
-    const res = await pickPhoto(src);
+  const choosePlan = async (res: { photo?: Photo; error?: string }) => {
     if (res.error) setError(res.error);
     if (!res.photo) return;
     const uri = await storePlan(initial.id, res.photo.base64);
@@ -160,8 +160,8 @@ function SpaceForm({ initial, isNew }: { initial: Space; isNew: boolean }) {
           Фото или скриншот плана квартиры (из документов, с сайта застройщика или нарисованный от руки). План хранится только на этом телефоне.
         </P>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
-          <Button title={plan ? 'Другой план' : 'Из галереи'} icon="▤" variant="ghost" onPress={() => choosePlan('library')} />
-          <Button title="Сфотографировать" icon="◉" variant="ghost" onPress={() => choosePlan('camera')} />
+          <PhotoButton source="library" title={plan ? 'Другой план' : 'Из галереи'} icon="▤" variant="ghost" onResult={choosePlan} />
+          <PhotoButton source="camera" title="Сфотографировать" icon="◉" variant="ghost" onResult={choosePlan} />
           {plan && <Button title="Убрать план" variant="danger" onPress={removePlanLocal} />}
         </Row>
         {plan && (
