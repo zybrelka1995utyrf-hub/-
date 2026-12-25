@@ -1,5 +1,5 @@
 // Файлы приложения доступны без интернета. При выпуске новой версии поменяй номер.
-const C = 'rap-pod-bit-v1';
+const C = 'rap-pod-bit-v2';
 const F = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'data/words.txt',
   ...['app', 'ai', 'beat', 'detect', 'flow', 'lang', 'player', 'store', 'worker'].map(n => `js/${n}.js`),
   ...['golos-text', 'sofia-sans-extra-condensed'].flatMap(f => ['cyrillic', 'latin'].map(s => `fonts/${f}-${s}-wght-normal.woff2`))];

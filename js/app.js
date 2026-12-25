@@ -77,6 +77,15 @@ async function play(from) {
   const slow = setTimeout(() => toast(T.beat.kind === 'file' ? 'Открываю бит…' : 'Собираю бит…'), 500);
   try { if (await loadBuffer()) player.play(from ?? player.at); } catch (e) { toast(e.message || 'Не получилось включить бит.'); }
   clearTimeout(slow); starting = false; $('#play').disabled = false; playUi(); frame();
+  if (player.playing) guide();
+}
+/** Кнопка «играть» включает только бит, поэтому подсказываем следующий шаг. */
+function guide() {
+  if (tab === 'stage' || sheet.open || busy) return;
+  if (T.sections.length) { if (tab === 'text') toast('Играет бит. Текст читаешь ты, слоги подсвечиваются в «Читке».', 'Открыть', () => go('stage')); return; }
+  if (!T.theme.trim()) { if (tab !== 'beat') toast('Играет только бит. Чтобы появился текст, напиши тему.', 'К теме', () => go('theme')); return; }
+  if (!conn().model) toast('Играет только бит. Чтобы программа написала текст, подключи ИИ.', 'Подключить', settingsSheet);
+  else toast('Играет только бит. Текста пока нет.', 'Написать', () => { go('theme'); write(); });
 }
 const stop = (rewind = false) => { player.pause(); if (rewind) player.at = 0; playUi(); frame(true); };
 /** Бит изменился: если он играл, продолжаем с того же места. */
