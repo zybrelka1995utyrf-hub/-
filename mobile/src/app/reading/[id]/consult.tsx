@@ -8,6 +8,7 @@ import { ShareButton } from '@/components/ShareButton';
 import { useReading } from '@/hooks/useReading';
 import { buildConsultation, chapterPlain, type ConsultChapter } from '@/engine/consult';
 import { useSpeaker, type TtsItem } from '@/lib/tts';
+import { latestPalm, useAiHistory } from '@/storage/aiHistory';
 import { C, F } from '@/theme';
 
 const RATES = [
@@ -34,7 +35,12 @@ function flatten(chapters: ConsultChapter[]): TtsItem[] {
 export default function ConsultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile, reading } = useReading(id);
-  const consult = useMemo(() => (reading ? buildConsultation(reading) : null), [reading]);
+  const hist = useAiHistory(profile?.id);
+  const palmRec = latestPalm(hist.data);
+  const palm = palmRec ? { answers: palmRec.answers, dominant: palmRec.dominant, method: palmRec.method } : undefined;
+  const palmKey = palmRec ? `${palmRec.id}:${JSON.stringify(palmRec.answers)}` : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const consult = useMemo(() => (reading ? buildConsultation(reading, palm) : null), [reading, palmKey]);
   const items = useMemo(() => (consult ? flatten(consult.chapters) : []), [consult]);
   const indexOf = useMemo(() => new Map(items.map((it, i) => [it.key, i])), [items]);
   const tts = useSpeaker(items);

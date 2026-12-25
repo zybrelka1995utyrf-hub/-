@@ -2,11 +2,11 @@
  * Демо-режим: ответы без ИИ, собранные из расчётов на телефоне.
  * Используется, когда сервер не настроен, недоступен или на нём нет ключа.
  */
+import { buildPalmReading, palmMarkdown, type PalmAnswers } from '@/engine/palm';
 import type { Reading, Theme, ThemeKey } from '@/engine/synthesis';
 import { SYSTEM_NAMES } from '@/engine/synthesis';
 import type { DayForecast } from '@/engine/forecast';
 import { SPHERES } from '@/engine/data/forecast';
-import { ELEMENT_NAMES } from '@/engine/data/signs';
 import type { WesternElement } from '@/engine/types';
 import { safeFirstName } from './context';
 
@@ -31,7 +31,7 @@ export function hashStr(s: string): number {
 
 // ---------------- Портрет ----------------
 
-export function demoPortrait(r: Reading): string {
+export function demoPortrait(r: Reading, palm?: PalmAnswers): string {
   const s = r.synthesis;
   const name = safeFirstName(r.birth.firstName);
   const top = [...s.qualities].sort((a, b) => b.score - a.score);
@@ -59,6 +59,7 @@ export function demoPortrait(r: Reading): string {
       ? s.tensions.slice(0, 3).map((a) => `**${a.title}.** ${a.text}`).join('\n\n')
       : 'Серьёзных противоречий между системами нет — портрет получился цельным. Тем интереснее присмотреться к самой слабой стороне: ' +
         `${top[top.length - 1].label.toLowerCase()} (${top[top.length - 1].score}/100) — это зона роста.`,
+    ...(palm ? ['## Что говорят ладони', buildPalmReading(palm, r).summary] : []),
     '## На этот период',
     [
       period ? `${period.label} — число ${period.value}: время, когда особенно важны ${lc(top[0].label)} и последовательность.` : '',
@@ -186,122 +187,8 @@ export function demoOuija(question: string, r?: Reading | null, day = new Date()
 
 // ---------------- Ладонь по анкете ----------------
 
-export interface PalmAnswers {
-  shape: 'earth' | 'air' | 'fire' | 'water';
-  life: 'long' | 'short' | 'broken' | 'double';
-  head: 'straight' | 'curved' | 'short' | 'forked';
-  heart: 'index' | 'middle' | 'straight' | 'short';
-  fate: 'clear' | 'faint' | 'none' | 'broken';
-}
+export { PALM_QUESTIONS, type PalmAnswers } from '@/engine/palm';
 
-export const PALM_QUESTIONS: {
-  key: keyof PalmAnswers;
-  title: string;
-  hint: string;
-  options: { value: string; label: string; desc: string }[];
-}[] = [
-  {
-    key: 'shape',
-    title: 'Форма ладони и пальцев',
-    hint: 'Сравните длину ладони (от запястья до основания пальцев) с длиной среднего пальца.',
-    options: [
-      { value: 'earth', label: 'Квадратная, пальцы короткие', desc: 'Рука Земли' },
-      { value: 'air', label: 'Квадратная, пальцы длинные', desc: 'Рука Воздуха' },
-      { value: 'fire', label: 'Вытянутая, пальцы короткие', desc: 'Рука Огня' },
-      { value: 'water', label: 'Вытянутая, пальцы длинные', desc: 'Рука Воды' },
-    ],
-  },
-  {
-    key: 'life',
-    title: 'Линия жизни',
-    hint: 'Огибает большой палец. Это линия жизненной силы — не длительности жизни.',
-    options: [
-      { value: 'long', label: 'Длинная и чёткая', desc: 'широкой дугой' },
-      { value: 'short', label: 'Короткая', desc: 'заканчивается рано' },
-      { value: 'broken', label: 'С разрывами', desc: 'прерывается' },
-      { value: 'double', label: 'Двойная', desc: 'рядом сестринская линия' },
-    ],
-  },
-  {
-    key: 'head',
-    title: 'Линия ума',
-    hint: 'Идёт поперёк ладони, начинаясь рядом с линией жизни.',
-    options: [
-      { value: 'straight', label: 'Прямая', desc: 'горизонтально' },
-      { value: 'curved', label: 'Изогнутая вниз', desc: 'к запястью' },
-      { value: 'short', label: 'Короткая', desc: 'до середины' },
-      { value: 'forked', label: 'Раздвоенная на конце', desc: 'вилка' },
-    ],
-  },
-  {
-    key: 'heart',
-    title: 'Линия сердца',
-    hint: 'Верхняя поперечная линия, под пальцами.',
-    options: [
-      { value: 'index', label: 'Уходит к указательному', desc: 'изгиб вверх' },
-      { value: 'middle', label: 'Заканчивается под средним', desc: 'короче' },
-      { value: 'straight', label: 'Прямая через ладонь', desc: 'параллельно уму' },
-      { value: 'short', label: 'Короткая', desc: 'едва заметна' },
-    ],
-  },
-  {
-    key: 'fate',
-    title: 'Линия судьбы',
-    hint: 'Вертикальная, от запястья к среднему пальцу. Есть не у всех.',
-    options: [
-      { value: 'clear', label: 'Чёткая', desc: 'хорошо видна' },
-      { value: 'faint', label: 'Слабая', desc: 'еле заметна' },
-      { value: 'broken', label: 'С разрывами', desc: 'меняет направление' },
-      { value: 'none', label: 'Не вижу', desc: 'это нормально' },
-    ],
-  },
-];
-
-const SHAPE_TEXT: Record<PalmAnswers['shape'], string> = {
-  earth: 'Рука Земли: квадратная ладонь и короткие пальцы. Традиция видит в такой руке практичность, надёжность и любовь к делу, которое можно потрогать руками. Вы лучше доверяете опыту, чем теориям, и умеете доводить начатое до конца.',
-  air: 'Рука Воздуха: квадратная ладонь и длинные пальцы. Это рука мысли и общения — любознательность, рациональность, тяга к идеям и разговорам. Сильная сторона — анализ, зона роста — не уходить целиком в голову.',
-  fire: 'Рука Огня: вытянутая ладонь и короткие пальцы. Энергия, порыв, смелость и вдохновение. Такие люди зажигают других, но им важно беречь силы и не бросать дела на полпути.',
-  water: 'Рука Воды: вытянутая ладонь и длинные пальцы. Чувствительность, воображение, глубокая интуиция и сопереживание. Вам важна атмосфера и люди вокруг; ресурс восстанавливается в тишине и творчестве.',
-};
-const LIFE_TEXT: Record<PalmAnswers['life'], string> = {
-  long: 'Длинная чёткая линия жизни говорит о хорошем запасе жизненной энергии и устойчивости: вы умеете опираться на себя.',
-  short: 'Короткая линия жизни в хиромантии — не о длительности жизни. Она говорит о том, что вы черпаете силы не столько из «запаса», сколько из интереса: когда дело увлекает, энергия появляется.',
-  broken: 'Разрывы на линии жизни традиция связывает с поворотами — переездами, сменой дела или взглядов. Это знак человека, который умеет начинать заново.',
-  double: 'Двойная линия жизни — «линия-хранитель»: в традиции это дополнительная опора, поддержка близких или внутренний запас прочности.',
-};
-const HEAD_TEXT: Record<PalmAnswers['head'], string> = {
-  straight: 'Прямая линия ума — практичный, логичный склад: вы цените факты, структуру и ясные решения.',
-  curved: 'Линия ума, плавно уходящая вниз, — признак воображения и образного мышления. Идеи приходят к вам через чувства и ассоциации.',
-  short: 'Короткая линия ума говорит о быстром, прямом мышлении: вы схватываете суть и предпочитаете действовать, а не рассуждать.',
-  forked: 'Раздвоенная на конце линия ума — «вилка писателя»: умение видеть вопрос с двух сторон и соединять логику с фантазией.',
-};
-const HEART_TEXT: Record<PalmAnswers['heart'], string> = {
-  index: 'Линия сердца, уходящая к указательному пальцу, — идеализм в чувствах: вы ищете отношения, которыми можно гордиться, и умеете быть верным.',
-  middle: 'Линия сердца, заканчивающаяся под средним пальцем, говорит о практичном подходе к чувствам: вам важны поступки больше слов.',
-  straight: 'Прямая линия сердца — спокойная, ровная эмоциональность: вы не любите драм и проявляете любовь через заботу и надёжность.',
-  short: 'Короткая линия сердца в традиции — знак сдержанности: чувства глубокие, но раскрываются не сразу и не каждому.',
-};
-const FATE_TEXT: Record<PalmAnswers['fate'], string> = {
-  clear: 'Чёткая линия судьбы — ощущение своего пути и цели. Вам важно дело, в котором видно направление.',
-  faint: 'Слабая линия судьбы говорит о гибкости: вы не держитесь за один сценарий и легко меняете курс.',
-  broken: 'Линия судьбы с разрывами — несколько этапов карьеры или призвания; каждый поворот добавляет опыта.',
-  none: 'Отсутствие линии судьбы — не плохой знак. Традиция говорит: такой человек сам пишет свой сценарий, без заданной колеи.',
-};
-const SHAPE_ELEMENT: Record<PalmAnswers['shape'], WesternElement> = { earth: 'earth', air: 'air', fire: 'fire', water: 'water' };
-
-export function palmFromAnswers(a: PalmAnswers, r: Reading): string {
-  const handEl = SHAPE_ELEMENT[a.shape];
-  const chartEl = r.synthesis.dominantElement;
-  const echo =
-    handEl === chartEl
-      ? `Стихия руки совпадает с ведущей стихией карты — ${ELEMENT_NAMES[chartEl]}. Это одна из самых устойчивых ваших черт: о ней говорят и звёзды, и ладонь.`
-      : `Рука говорит о стихии ${ELEMENT_NAMES[handEl]}, а карта — о стихии ${ELEMENT_NAMES[chartEl]}. Хиромантия показывает то, что проявлено в жизни, а карта — врождённый потенциал: возможно, вы развили в себе качества, которые не лежат на поверхности гороскопа.`;
-  return [
-    '## Форма ладони и пальцев', SHAPE_TEXT[a.shape],
-    '## Линия жизни', LIFE_TEXT[a.life],
-    '## Линия ума', HEAD_TEXT[a.head],
-    '## Линия сердца', HEART_TEXT[a.heart],
-    '## Линия судьбы', FATE_TEXT[a.fate],
-    '## Перекличка с картой', echo,
-  ].join('\n\n');
+export function palmFromAnswers(a: PalmAnswers, r: Reading, dominant?: 'left' | 'right'): string {
+  return palmMarkdown(buildPalmReading(a, r, { dominant, method: 'survey' }));
 }

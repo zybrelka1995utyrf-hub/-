@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { PalmAnswers } from '@/engine/palm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** История ИИ хранится только на телефоне, отдельно для каждого профиля. */
@@ -14,6 +15,8 @@ export interface PalmRecord extends AiText {
   id: string;
   method: 'photo' | 'survey';
   dominant: 'left' | 'right';
+  /** Разметка линий: по анкете или из ответа ИИ. По ней ладонь входит в общий портрет. */
+  answers?: Partial<PalmAnswers>;
 }
 
 export interface ChatMsg {
@@ -48,6 +51,12 @@ export async function deleteAiHistory(profileId: string) {
   await AsyncStorage.removeItem(key(profileId));
 }
 
+/** Экраны одного профиля видят изменения друг друга сразу (разбор ладони → общий портрет) */
+const listeners = new Map<string, Set<(h: AiHistory) => void>>();
+function emit(profileId: string, h: AiHistory, except: (h: AiHistory) => void) {
+  for (const fn of listeners.get(profileId) ?? []) if (fn !== except) fn(h);
+}
+
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 /** Хук истории профиля. Обновления сохраняются сразу. */
@@ -56,18 +65,31 @@ export function useAiHistory(profileId: string | undefined) {
   const ref = useRef<AiHistory>(EMPTY);
   /** Чей профиль сейчас в ref — чтобы не записать историю одного профиля другому */
   const refId = useRef<string | null>(null);
+  const selfRef = useRef<(h: AiHistory) => void>(() => {});
 
   useEffect(() => {
     let alive = true;
     if (!profileId) return;
     loadAiHistory(profileId).then((h) => {
-      if (!alive) return;
+      // Если другой экран уже прислал свежие данные — старое чтение не нужно
+      if (!alive || refId.current === profileId) return;
       ref.current = h;
       refId.current = profileId;
       setLoaded({ id: profileId, data: h });
     });
+    const onChange = (h: AiHistory) => {
+      if (!alive) return;
+      ref.current = h;
+      refId.current = profileId;
+      setLoaded({ id: profileId, data: h });
+    };
+    selfRef.current = onChange;
+    const set = listeners.get(profileId) ?? new Set();
+    set.add(onChange);
+    listeners.set(profileId, set);
     return () => {
       alive = false;
+      set.delete(onChange);
     };
   }, [profileId]);
 
@@ -80,6 +102,7 @@ export function useAiHistory(profileId: string | undefined) {
       const next = fn(ref.current);
       ref.current = next;
       setLoaded({ id: profileId, data: next });
+      emit(profileId, next, selfRef.current);
       AsyncStorage.setItem(key(profileId), JSON.stringify(next)).catch(() => {});
     },
     [profileId],
@@ -87,6 +110,10 @@ export function useAiHistory(profileId: string | undefined) {
 
   const setPortrait = useCallback((p: AiText | null) => update((h) => ({ ...h, portrait: p })), [update]);
   const addPalm = useCallback((p: PalmRecord) => update((h) => ({ ...h, palms: [p, ...h.palms].slice(0, 20) })), [update]);
+  const updatePalm = useCallback(
+    (id: string, patch: Partial<PalmRecord>) => update((h) => ({ ...h, palms: h.palms.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+    [update],
+  );
   const removePalm = useCallback((id: string) => update((h) => ({ ...h, palms: h.palms.filter((x) => x.id !== id) })), [update]);
   const setChat = useCallback((fn: (c: ChatMsg[]) => ChatMsg[]) => update((h) => ({ ...h, chat: fn(h.chat).slice(-200) })), [update]);
   const setDay = useCallback(
@@ -104,5 +131,12 @@ export function useAiHistory(profileId: string | undefined) {
     [update],
   );
 
-  return { data, ready, setPortrait, addPalm, removePalm, setChat, setDay, clear };
+  return { data, ready, setPortrait, addPalm, updatePalm, removePalm, setChat, setDay, clear };
+}
+
+/** Последний разбор ладони с разметкой основных линий — он входит в общий портрет */
+export function latestPalm(h: AiHistory): (PalmRecord & { answers: PalmAnswers }) | undefined {
+  return h.palms.find((p) => p.answers && ['shape', 'life', 'head', 'heart', 'fate'].every((k) => p.answers![k as keyof PalmAnswers])) as
+    | (PalmRecord & { answers: PalmAnswers })
+    | undefined;
 }

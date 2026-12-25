@@ -5,7 +5,7 @@ import { Chip, P, Row, Screen } from '@/components/ui';
 import { Markdown } from '@/components/ai/Markdown';
 import { AiBadge, DemoNote } from '@/components/ai/AiBadge';
 import { useReading } from '@/hooks/useReading';
-import { newId, useAiHistory, type ChatMsg } from '@/storage/aiHistory';
+import { latestPalm, newId, useAiHistory, type ChatMsg } from '@/storage/aiHistory';
 import { useSettings } from '@/storage/settings';
 import { errorText, useAi } from '@/lib/ai/AiProvider';
 import { streamAi } from '@/lib/ai/client';
@@ -72,7 +72,7 @@ export default function ChatScreen() {
           streamAi(
             srv,
             '/v1/chat',
-            { context: buildAiContext(reading), messages: convo, ...(today ? { today: dayFacts(today) } : {}) },
+            { context: buildAiContext(reading, new Date(), latestPalm(hist.data)?.answers), messages: convo, ...(today ? { today: dayFacts(today) } : {}) },
             { onDelta: setLive, signal: ctrl.signal },
           ),
         () => ({ text: demoChat(reading, q, today), truncated: false }),

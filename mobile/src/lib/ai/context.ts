@@ -10,6 +10,7 @@ import { GRAHA_INFO } from '@/engine/data/vedic';
 import { kinName, personalYearKin } from '@/engine/tzolkin';
 import { ELEMENT_NAMES } from '@/engine/data/signs';
 import type { DayForecast } from '@/engine/forecast';
+import { buildPalmReading, type PalmAnswers } from '@/engine/palm';
 import { SPHERES } from '@/engine/data/forecast';
 import { FORECAST_SYSTEM_NAMES } from '@/engine/forecast/day';
 
@@ -34,7 +35,20 @@ export function safeFirstName(first: string): string {
   return w.slice(0, 40) || 'Друг';
 }
 
-export function buildAiContext(r: Reading, now = new Date()): AiContext {
+/** Ладонь для контекста ИИ: итог и смысл каждой отмеченной линии (без фото) */
+export function palmFacts(a: PalmAnswers, r: Reading): string[] {
+  const pr = buildPalmReading(a, r);
+  const facts = [clip(`Итог: ${pr.summary}`)];
+  for (const sec of pr.sections) {
+    if (sec.title === 'Как читать этот разбор' || sec.title === 'Итог по ладони') continue;
+    // Второй абзац раздела — вариант именно этого человека; первый — общая справка о линии
+    const own = sec.paras[1] ?? sec.paras[0];
+    facts.push(clip(`${sec.title}. ${own}`, 420));
+  }
+  return facts.slice(0, 16);
+}
+
+export function buildAiContext(r: Reading, now = new Date(), palm?: PalmAnswers): AiContext {
   const s = r.synthesis;
   const bySystem = new Map<SystemKey, string[]>();
   const add = (k: SystemKey, f: string) => {
@@ -78,6 +92,7 @@ export function buildAiContext(r: Reading, now = new Date()): AiContext {
   }
   const yk = personalYearKin(r.birth, { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() });
   period.push(`Кин личного года: ${kinName(yk.kin)} (Цолькин)`);
+  if (palm) systems.push({ title: 'Хиромантия (ладонь)', facts: palmFacts(palm, r) });
   systems.push({ title: 'Текущий период', facts: period });
 
   return {

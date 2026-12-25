@@ -7,7 +7,7 @@ import { AiBadge, DemoNote } from '@/components/ai/AiBadge';
 import { ShareButton } from '@/components/ShareButton';
 import { plainFromMarkdown } from '@/lib/shareText';
 import { useReading } from '@/hooks/useReading';
-import { useAiHistory } from '@/storage/aiHistory';
+import { latestPalm, useAiHistory } from '@/storage/aiHistory';
 import { errorText, useAi } from '@/lib/ai/AiProvider';
 import { streamAi } from '@/lib/ai/client';
 import { buildAiContext } from '@/lib/ai/context';
@@ -41,12 +41,13 @@ export default function PortraitScreen() {
     setError(null);
     setLive('');
     setNote(undefined);
+    const palm = latestPalm(hist.data)?.answers;
     const ctrl = new AbortController();
     abort.current = ctrl;
     try {
       const res = await run(
-        (srv) => streamAi(srv, '/v1/portrait', { context: buildAiContext(reading) }, { onDelta: setLive, signal: ctrl.signal }),
-        () => ({ text: demoPortrait(reading), truncated: false }),
+        (srv) => streamAi(srv, '/v1/portrait', { context: buildAiContext(reading, new Date(), palm) }, { onDelta: setLive, signal: ctrl.signal }),
+        () => ({ text: demoPortrait(reading, palm), truncated: false }),
       );
       hist.setPortrait({ text: res.value.text, demo: res.demo, at: new Date().toISOString(), truncated: res.value.truncated });
       setNote(res.note);
@@ -74,6 +75,9 @@ export default function PortraitScreen() {
             спорят. Это займёт около минуты.
           </P>
           {!configured && <P small style={{ color: C.muted }}>ИИ-сервер не подключён — будет собран демо-портрет из готовых текстов.</P>}
+          <P small style={{ color: latestPalm(hist.data) ? C.ok : C.muted }}>
+            {latestPalm(hist.data) ? '✓ Учтём и разбор ваших ладоней.' : 'Сделайте разбор ладони — он тоже войдёт в портрет.'}
+          </P>
           <Button title="Создать портрет" icon="✧" onPress={generate} disabled={!hist.ready} />
         </Card>
       )}

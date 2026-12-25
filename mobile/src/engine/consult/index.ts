@@ -7,6 +7,7 @@ import { ELEMENT_NAMES, MODALITY_NAMES, SIGNS, inSign } from '../data/signs';
 import { HOUSES, PLANETS } from '../data/planets';
 import { NUMBERS, PERSONAL_YEAR, PSYCHO_CELLS, PSYCHO_LINES } from '../data/numbers';
 import { digitSum, reduceMaster } from '../util';
+import { buildPalmReading, type PalmAnswers } from '../palm';
 import {
   ASC_IN_SIGN,
   JUPITER_IN_SIGN,
@@ -91,12 +92,12 @@ function planetHouseText(p: PlanetPos): string | null {
   return `${PLANETS[p.key].name} в ${HOUSE_ORD[h]} доме ${OUTER_IN_HOUSE[k]} Сфера дома: ${HOUSES[h].sphere}.`;
 }
 
-function intro(r: Reading): ConsultChapter {
+function intro(r: Reading, palm?: ConsultPalm): ConsultChapter {
   const b = r.birth;
   const when = `${b.date.d} ${MONTHS_GEN[b.date.m - 1]} ${b.date.y} года`;
   const paras = [
     `${b.firstName}, это подробная консультация по вашей дате рождения: ${when}${b.time ? `, ${String(b.time.h).padStart(2, '0')}:${String(b.time.min).padStart(2, '0')}` : ''}, место — ${b.place.name}.`,
-    'Сначала мы разберём натальную карту: Солнце, Луну и Асцендент как основу личности, баланс стихий, каждую планету в знаке и доме, двенадцать сфер жизни и связи между планетами. Затем перейдём к нумерологии: числам судьбы, имени и квадрату Пифагора. В конце — как всё это складывается вместе.',
+    `Сначала мы разберём натальную карту: Солнце, Луну и Асцендент как основу личности, баланс стихий, каждую планету в знаке и доме, двенадцать сфер жизни и связи между планетами. Затем перейдём к нумерологии: числам судьбы, имени и квадрату Пифагора.${palm ? ' Потом посмотрим на ваши ладони: форму руки, линии и холмы.' : ''} В конце — как всё это складывается вместе.`,
     'Знак показывает, как проявляется энергия, планета — что именно проявляется, а дом — где, в какой сфере жизни. Аспекты описывают, как части вашей личности взаимодействуют: поддерживают друг друга или спорят.',
   ];
   if (!b.time) {
@@ -417,9 +418,29 @@ function psycho(r: Reading): ConsultChapter {
   return { id: 'psycho', title: 'Квадрат Пифагора', icon: '▦', about: 'Девять качеств по цифрам даты рождения', sections };
 }
 
-function summary(r: Reading): ConsultChapter {
+export interface ConsultPalm {
+  answers: PalmAnswers;
+  dominant: 'left' | 'right';
+  method: 'photo' | 'survey';
+}
+
+function palmChapter(r: Reading, palm?: ConsultPalm): ConsultChapter | null {
+  if (!palm) return null;
+  const pr = buildPalmReading(palm.answers, r, { dominant: palm.dominant, method: palm.method });
+  return {
+    id: 'palm',
+    title: 'Ладони',
+    icon: '✋',
+    about: 'Форма руки, линии и холмы — и как они перекликаются с картой',
+    sections: pr.sections.filter((x) => x.title !== 'Итог по ладони'),
+  };
+}
+
+function summary(r: Reading, palm?: ConsultPalm): ConsultChapter {
   const s = r.synthesis;
-  const sections: ConsultSection[] = [{ title: 'Общий портрет', paras: [s.portrait] }];
+  const portrait = [s.portrait];
+  if (palm) portrait.push(buildPalmReading(palm.answers, r, { dominant: palm.dominant }).summary);
+  const sections: ConsultSection[] = [{ title: 'Общий портрет', paras: portrait }];
   for (const t of s.themes) {
     sections.push({ title: t.title, paras: [t.summary, ...t.items.slice(0, 4).map((i) => `${SYSTEM_NAMES[i.system]}: ${i.text}`)] });
   }
@@ -436,11 +457,11 @@ function summary(r: Reading): ConsultChapter {
       'Возвращайтесь к этому разбору время от времени: в разные периоды жизни откликаются разные его части.',
     ],
   });
-  return { id: 'summary', title: 'Итог: как всё сходится', icon: '✺', about: 'Сферы жизни по всем двенадцати системам', sections };
+  return { id: 'summary', title: 'Итог: как всё сходится', icon: '✺', about: palm ? 'Сферы жизни по всем системам и ладони' : 'Сферы жизни по всем двенадцати системам', sections };
 }
 
-export function buildConsultation(r: Reading): Consultation {
-  const chapters = [intro(r), core(r), balance(r), planets(r), houses(r), aspects(r), nodes(r), numerology(r), psycho(r), summary(r)].filter(
+export function buildConsultation(r: Reading, palm?: ConsultPalm): Consultation {
+  const chapters = [intro(r, palm), core(r), balance(r), planets(r), houses(r), aspects(r), nodes(r), numerology(r), psycho(r), palmChapter(r, palm), summary(r, palm)].filter(
     (c): c is ConsultChapter => c != null,
   );
   const words = chapters.reduce(

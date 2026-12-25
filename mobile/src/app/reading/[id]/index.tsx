@@ -7,6 +7,8 @@ import { NatalWheel } from '@/components/charts/NatalWheel';
 import { QualityList } from '@/components/QualityList';
 import { SYSTEM_ICONS, SYSTEM_ORDER } from '@/components/systemsMeta';
 import { useReading } from '@/hooks/useReading';
+import { latestPalm, useAiHistory } from '@/storage/aiHistory';
+import { buildPalmReading } from '@/engine/palm';
 import { SYSTEM_NAMES } from '@/engine/synthesis';
 import { planet, signOf } from '@/engine/astro';
 import { ELEMENT_NAMES, SIGNS } from '@/engine/data/signs';
@@ -23,6 +25,9 @@ const CH_ORDER: ChineseElement[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 export default function ReadingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile, reading, error } = useReading(id);
+  const hist = useAiHistory(profile?.id);
+  const palmRec = latestPalm(hist.data);
+  const palmSummary = palmRec && reading ? buildPalmReading(palmRec.answers, reading, { dominant: palmRec.dominant }).summary : null;
   const { width } = useWindowDimensions();
   const chart = Math.max(260, Math.min(width - 64, 360));
 
@@ -116,6 +121,20 @@ export default function ReadingScreen() {
       <Card style={{ gap: 10 }}>
         <SectionTitle title="Общий портрет" icon="✦" />
         <P style={{ fontSize: 16, lineHeight: 25 }}>{s.portrait}</P>
+        {palmSummary ? (
+          <Pressable onPress={() => router.push({ pathname: '/reading/[id]/palm', params: { id: profile.id } })} accessibilityRole="button" style={{ gap: 4 }}>
+            <Text style={{ color: C.goldLight, fontWeight: '700' }}>✋ Ладони</Text>
+            <P style={{ fontSize: 16, lineHeight: 25 }}>{palmSummary}</P>
+          </Pressable>
+        ) : (
+          <Text
+            onPress={() => router.push({ pathname: '/reading/[id]/palm', params: { id: profile.id } })}
+            accessibilityRole="button"
+            style={{ color: C.gold, fontSize: 13 }}
+          >
+            ✋ Сфотографируйте ладони и отметьте линии — разбор войдёт в портрет →
+          </Text>
+        )}
       </Card>
 
       {/* Ключевые числа */}

@@ -62,10 +62,10 @@ const allOk = ['Что меня ждёт?', 'Где мой дом?', 'Кто м�
 check('Уиджа демо: только буквы доски', allOk);
 
 const palm = palmFromAnswers({ shape: 'fire', life: 'short', head: 'forked', heart: 'index', fate: 'none' }, r);
-check('Ладонь по анкете: 6 разделов', (palm.match(/^## /gm) ?? []).length === 6);
+check('Ладонь по анкете (5 старых ответов): 7 разделов', (palm.match(/^## /gm) ?? []).length === 7);
 check('Ладонь: короткая линия жизни — не о длительности', palm.includes('не о длительности жизни'));
 check('Ладонь: перекличка со стихией карты', palm.includes('Огонь') || palm.includes('стихии'));
-check('Анкета: 5 вопросов по 4 варианта', PALM_QUESTIONS.length === 5 && PALM_QUESTIONS.every((q) => q.options.length === 4));
+check('Анкета: 10 вопросов', PALM_QUESTIONS.length === 10 && PALM_QUESTIONS.every((q) => q.options.length >= 4));
 
 if (fails) { console.log(`${fails} FAILED`); process.exit(1); }
 console.log('all passed');
