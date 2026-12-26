@@ -45,10 +45,42 @@ let html = readFileSync(indexPath, "utf8")
     "<title>Созвездие</title>",
     `<title>Созвездие</title>
     <meta name="claude:search" content="Демо мобильного приложения «Созвездие»: натальная карта, нумерология, Бацзы, Human Design, совместимость пар и фэн-шуй дома в одном разборе. Тёмно-синий интерфейс с золотом, как на телефоне. Похоже на астрологическое приложение или гороскоп." />
-    <meta name="theme-color" content="#0A0E27" />
+    <meta name="theme-color" content="#0A0918" />
+    <link rel="manifest" href="${root ? "/" : ""}manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="${root ? "/" : ""}apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Созвездие" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>${root ? 'window.__SB = "";' : 'window.__SB = location.pathname.replace(/\\/(index\\.html)?$/, "");'}</script>`,
   );
 if (html.includes("__SB__")) throw new Error("index.html: заглушка базового пути осталась");
 writeFileSync(indexPath, html);
 if (root) writeFileSync(join(out, "_redirects"), "/*  /index.html  200\n");
+// Манифест: сайт можно установить на главный экран как приложение
+const base = root ? "/" : "./";
+writeFileSync(
+  join(out, "manifest.webmanifest"),
+  JSON.stringify(
+    {
+      name: "Созвездие",
+      short_name: "Созвездие",
+      description: "Астрология, нумерология и другие системы самопознания в одном разборе",
+      lang: "ru",
+      start_url: base,
+      scope: base,
+      display: "standalone",
+      orientation: "portrait",
+      background_color: "#0A0918",
+      theme_color: "#0A0918",
+      icons: [
+        { src: `${base}icon-192.png`, sizes: "192x192", type: "image/png" },
+        { src: `${base}icon-512.png`, sizes: "512x512", type: "image/png" },
+        { src: `${base}icon-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ],
+    },
+    null,
+    2,
+  ),
+);
 console.log(`демо готово: ${out} (замен в бандле: ${replaced})`);
