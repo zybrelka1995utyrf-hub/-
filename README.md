@@ -162,13 +162,13 @@ npx eas-cli@latest build -p ios --profile production       # для iPhone ну�
 
 ### GitHub Pages
 
-Сайт: **https://zybrelka1995utyrf-hub.github.io/-/**
+Сайт: **https://zybrelka1995utyrf-hub.github.io/sozvezdie/**
 
 Его собирает и выкладывает `.github/workflows/pages.yml` при каждом изменении ветки `main`. Путь сайта берётся из имени репозитория: после переименования адрес станет `https://zybrelka1995utyrf-hub.github.io/<новое-имя>/`. Запустить вручную можно так: Actions → «Сайт на GitHub Pages» → Run workflow.
 
 Один раз в настройках репозитория: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
-Локальная сборка: `npm run build:pages` (папка `mobile/dist-pages`, базовый путь `/-/`). Файл `404.html` повторяет `index.html`, поэтому обновление страницы на внутреннем экране не ломает приложение.
+Локальная сборка: `npm run build:pages` (папка `mobile/dist-pages`; в Actions базовый путь берётся из имени репозитория). Файл `404.html` повторяет `index.html`, поэтому обновление страницы на внутреннем экране не ломает приложение.
 
 ### Netlify
 
