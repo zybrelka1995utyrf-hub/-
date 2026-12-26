@@ -15,7 +15,8 @@ header>*{pointer-events:auto}
 #status{background:var(--panel);border-radius:16px;padding:7px 14px 9px;width:236px;box-shadow:0 3px 0 rgba(47,43,58,.12)}
 h1{font-size:20px;line-height:1.1}
 #line{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#status i{display:block;height:6px;border-radius:3px;background:var(--soft);margin-top:5px;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center}#pips{display:flex;gap:4px}#pips i{width:11px;height:11px;border-radius:50%;border:2px solid var(--hot)}#pips .on{background:var(--hot)}
+.time{display:block;height:6px;border-radius:3px;background:var(--soft);margin-top:5px;overflow:hidden}
 #bar{display:block;height:100%;width:100%;background:var(--hot);border-radius:3px;transform-origin:left}
 nav{display:flex;gap:6px}
 nav button{width:44px;padding:0;box-shadow:0 3px 0 rgba(47,43,58,.12)}

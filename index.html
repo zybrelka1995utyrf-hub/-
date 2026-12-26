@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Прятки для отдыха</title>
-<meta name="claude:search" content="Спокойная игра-наблюдение на русском в приглушённых тонах: человечки запираются в двух комнатах и задвигают вход кубиком, а ищущие толкают кубик вдвоём или прыгают через стену с трамплина. Заметить можно только по прямой: рисуется пунктир, и найденный уходит за край карты. Четыре карты, от 1 до 5 игроков на сторону, имена и шапки. Антистресс, прятки, hide and seek, idle ambient toy.">
+<meta name="claude:search" content="Спокойная игра-наблюдение на русском в приглушённых тонах: человечки запираются в двух комнатах и задвигают вход кубиком, а ищущие толкают кубик вдвоём или прыгают через стену с трамплина. Взгляд виден точками и идёт только по прямой: коснулся — рисуется пунктир, и найденный уходит за край карты. Четыре карты, от 1 до 5 игроков на сторону, имена и шапки. Антистресс, прятки, hide and seek, idle ambient toy.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap">
@@ -12,7 +12,7 @@
 <body>
 <canvas id="scene" role="img" aria-label="Человечки играют в прятки"></canvas>
 <header>
-  <div id="status"><h1>Прятки</h1><p id="line">Прячутся…</p><i><b id="bar"></b></i></div>
+  <div id="status"><div class="head"><h1>Прятки</h1><span id="pips" role="img"></span></div><p id="line">Прячутся…</p><i class="time"><b id="bar"></b></i></div>
   <nav aria-label="Управление">
     <button id="pause" aria-label="Пауза" title="Пауза (пробел)"><svg viewBox="0 0 24 24"><path class="a" d="M8 5v14M16 5v14"/><path class="b" d="M8 5l11 7-11 7z"/></svg></button>
     <button id="mute" aria-label="Выключить звук" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path class="a" d="M16 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/><path class="b" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>

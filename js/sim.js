@@ -6,7 +6,8 @@ const LINES = {
   closing: ['Двигаем!', 'Тяжёлый…', 'Закрыто!'], brace: ['Держим!', 'Не пустим!', 'Упрись!', 'Занято!'],
   push: ['Раз-два, взяли!', 'Навались!', 'Ещё чуть-чуть!', 'Тяжёлый кубик'], help: ['Помоги!', 'Давай вдвоём!'], tired: ['Уф, не идёт', 'Крепко заперлись', 'Перекур'],
   jump: ['Сейчас полечу!', 'Расступись!', 'И-и-и…'], flop: ['Не долетел…', 'Стена. Понятно', 'Ещё немного бы', 'Мягкая посадка'], landed: ['Долетел!', 'А вот и я!', 'Сюрприз!'],
-  open: ['Открыто!', 'Мы внутри!', 'Поддался!'], hide: ['Тсс…', 'Ой-ой-ой'], near: ['Не дышу', 'Только не чихнуть', 'Мимо, мимо…'], empty: ['Тут пусто', 'Никого', 'Показалось'], think: ['Как бы войти…', 'Должен быть способ', 'Думай, голова'],
+  open: ['Открыто!', 'Мы внутри!', 'Поддался!'], hide: ['Тсс…', 'Ой-ой-ой'], near: ['Не дышу', 'Только не чихнуть', 'Мимо, мимо…'], empty: ['Тут пусто', 'Никого', 'Показалось'], think: ['Как бы войти…', 'Должен быть способ', 'Думай, голова'], cheer: ['Давай-давай!', 'Почти!', 'Ух!', 'Я верю в тебя'], care: ['Живой?', 'Красиво летел', 'Почти получилось', 'Ой-ой'],
+  dodge: ['Фух…', 'Не заметили!', 'Хи-хи'],
   found: ['Вот ты где!', 'Вижу!', 'Ку-ку!'], caught: ['Ну вот…', 'Ладно, выхожу', 'Эх, линия!', 'Хи-хи, сдаюсь'], bench: ['Отсюда всё видно!', 'Болею за наших', 'Ля-ля-ля', 'Холодно… теплее…'],
   win: ['Та-дам!', 'Мы выстояли!', 'А мы тут!'], lose: ['Ещё разок?', 'Весело!', 'Хороший кубик'], poke: ['Хи-хи!', 'Щекотно!', 'Эй!'], hush: ['Тише ты!', 'Не выдавай!'], count: ['1…', '2…', '3…', 'Сбился счёт…', '10!'],
 };
@@ -24,7 +25,6 @@ class World {
     this.cubes = this.rooms.map(r => r.cube); this.tramp = { isTramp: true, x: P.W / 2, y: P.tramp, dip: 0 };
     this.base = { x: P.W / 2, y: P.base };
     this.time = 0; this.dt = 0; this.round = 0; this.turn = 0; this.nSeek = nSeek; this.nHide = nHide;
-    this.ease = .85 * nSeek ** -.9; // чем больше ищущих, тем труднее каждому: исход остаётся непредсказуемым
     this.buildGrid();
     this.chars = people.slice(0, nSeek + nHide).map((look, id) => ({ id, look, ...this.near(this.base.x + (id % 5 - 2) * 44, this.base.y + (id / 5 | 0) * 40), dir: { x: 0, y: 1 }, walk: 0, hop: 0, lift: 0, seed: this.rnd() * 9 }));
     this.startRound();
@@ -41,7 +41,7 @@ class World {
   inRoom(r, role) { return this.chars.filter(c => c.role === role && !c.found && !c.air && this.roomAt(c) === r); }
   roomAt(c) { return this.rooms.find(r => c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.b) || null; }
   say(c, list, force) {
-    if (!force && (c.say || this.chars.filter(o => o.say).length > 2)) return;
+    if (!force && (c.say || this.chars.filter(o => o.say).length > 1)) return;
     c.say = { text: Array.isArray(list) ? this.pick(list) : list, t: 0, life: 2.3 };
   }
 
@@ -108,6 +108,16 @@ class World {
     if (this.rooms.some(r => r.shut && cross(r.door - DOOR / 2, r.b, DOOR, WALL))) return null;
     return horiz ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
   }
+  // Докуда достаёт взгляд: до первой стены или кубика
+  beam(s) {
+    const g = this.gaze(s); let d = 0;
+    for (; d < 900; d += 4) {
+      const x = s.x + g.x * d, y = s.y + g.y * d, hit = (l, t, w, h) => x > l && x < l + w && y > t && y < t + h;
+      if (x < 0 || y < 0 || x > this.W || y > this.plan.edge || this.walls.some(w => hit(w.x, w.y, w.w, w.h)) || this.cubes.some(o => hit(o.x - CUBE.w / 2, o.y - CUBE.d, CUBE.w, CUBE.d)) || this.rooms.some(r => r.shut && hit(r.door - DOOR / 2, r.b, DOOR, WALL))) break;
+    }
+    return { x: s.x + g.x * d, y: s.y + g.y * d };
+  }
+  looking(s) { return s.role === 'seek' && !s.busy && !s.air && this.phase === 'seek' && !!this.roomAt(s) && !['fall', 'push', 'shrug'].includes(s.pose); }
   gaze(c) { return Math.abs(c.dir.x) > Math.abs(c.dir.y) ? { x: Math.sign(c.dir.x), y: 0 } : { x: 0, y: Math.sign(c.dir.y) || 1 }; }
   lookPoint(r) { let p; for (let i = 0; i < 30; i++) { p = this.near(this.r(r.x + 24, r.x + r.w - 24), this.r(r.y + 24, r.b - 30)); if (this.roomAt(p) === r && this.dist(p, { x: r.door, y: r.cube.y - 18 }) > 70) break; } return p; }
 
@@ -140,15 +150,15 @@ class World {
     this.chars.forEach((c, i) => { c.found = false; c.home = null; c.role = (i - this.turn + n * 9) % n < this.nSeek ? 'seek' : 'hide'; });
     this.turn = (this.turn + this.nSeek) % n;
     // Примерно в трети раундов комната — настоящая крепость
-    for (const r of this.rooms) { Object.assign(r, { shut: false, push: 0, checked: -99, hint: -99, held: false, first: null, ease: this.ease * (this.chance(.24) ? .12 : 1) }); r.cube.y = r.rest; }
-    this.placeCubes();
+    for (const r of this.rooms) { Object.assign(r, { shut: false, push: 0, checked: -99, hint: -99, held: false, first: null, ease: this.chance(.22) ? .12 : 1, tries: 0 }); r.cube.y = r.rest; }
+    this.placeCubes(); this.act = null; this.story = 'Прячутся'; this.director = this.direct();
     const first = this.chance(.5) ? 1 : 0;
     this.hiders.forEach((c, i) => { c.home = this.rooms[(i + first) % 2]; this.setBrain(c, this.hideBrain(c, i < 2)); });
     this.seekers.forEach((c, i) => this.setBrain(c, this.countBrain(c, i)));
     this.emit('round', this);
   }
   endRound() {
-    this.phase = 'end'; this.t = 0; this.allFound = this.foundCount === this.hiders.length; this.noneFound = !this.foundCount;
+    this.phase = 'end'; this.t = 0; this.act = null; this.allFound = this.foundCount === this.hiders.length; this.noneFound = !this.foundCount;
     this.rays = []; this.chars.forEach((c, i) => this.setBrain(c, this.endBrain(c, i))); this.emit('end', this);
   }
   *endBrain(c, i) {
@@ -197,8 +207,8 @@ class World {
         // Чем дальше место от прямых линий ищущих, тем оно спокойнее
         const calm = n => Math.min(200, ...near.map(s => Math.min(Math.abs(s.x - n.x), Math.abs(s.y - n.y)) + (this.line(s, n) ? -60 : 25)));
         const best = near.length ? list.sort((a, b) => calm(b) - calm(a))[0] : list.find(n => n.side === 'N') || this.pick(list);
-        if (best && (wasShut !== r.shut || best.side !== mine?.side && this.chance(.45))) { if (near.length) this.say(c, LINES.hide); wasShut = r.shut; c.nook = null; c.job = 'nook'; c.nook = best; yield* this.go(c, best, near.length ? 62 : 84, { until: () => r.shut !== wasShut }); c.dir = { x: 0, y: 1 }; this.emit('rustle', c); }
-        rethink = this.r(1.2, 2.6);
+        if (best && (wasShut !== r.shut || best.side !== mine?.side && this.chance(.6))) { if (near.length) this.say(c, LINES.hide); wasShut = r.shut; c.nook = null; c.job = 'nook'; c.nook = best; yield* this.go(c, best, near.length ? 62 : 84, { until: () => r.shut !== wasShut }); c.dir = { x: 0, y: 1 }; this.emit('rustle', c); }
+        rethink = this.r(.7, 1.7);
       }
       if (!pushers.length) knock = null; else if (knock === null) knock = this.chance(.7) ? this.r(.4, 1.6) : 99;
       if (free && knock !== null && (knock -= this.dt) < 0 && this.hiders.filter(h => h.home === r && h.job === 'brace').length < 2) { c.job = 'brace'; return 'brace'; }
@@ -218,47 +228,81 @@ class World {
     const n = this.hiders.filter(h => h !== c && h.job === 'brace' && h.home === r).length;
     yield* this.go(c, { x: r.door, y: r.b - CUBE.d - 21 }, 96); if (!r.shut) return; c.x = r.door + (n ? 17 : -13); let quiet = 0;
     this.say(c, LINES.brace); c.pose = 'push'; c.dir = { x: 0, y: 1 }; c.holding = true;
-    while (r.shut && quiet < .8) { quiet = this.pushers(r).length ? 0 : quiet + this.dt; yield; }
+    while (r.shut && quiet < .8) { quiet = this.pushers(r).length ? 0 : quiet + this.dt; c.y = r.cube.y - CUBE.d - 18; yield; }
     c.pose = null; c.holding = false;
   }
 
   // ---------- кто ищет ----------
   pushers(r) { return this.seekers.filter(s => s.pushing === r); }
   *countBrain(s, i) {
-    s.pushing = s.goal = null; yield* this.go(s, this.near(this.base.x + (i - (this.nSeek - 1) / 2) * 56, this.base.y), 110);
+    s.pushing = s.task = null; s.last = 0; yield* this.go(s, this.near(this.base.x + (i - (this.nSeek - 1) / 2) * 56, this.base.y + 8), 110);
     s.dir = { x: 0, y: 1 }; s.pose = 'cover'; let n = 0;
     while (this.phase === 'count') { if (!i && this.t > 2 + n * 2 && n < 5) { this.say(s, LINES.count[n++], true); this.emit('count', s); } yield; }
     s.pose = null; s.hop = .7; this.say(s, ['Иду искать!', 'Кто не спрятался…']); yield* this.wait(.6 + i * .5);
     yield* this.seekBrain(s);
   }
+  // Ищущие выполняют поручения режиссёра
   *seekBrain(s) {
+    s.job = s.pushing = s.pose = s.mood = null;
+    while (true) { const k = s.task; if (k) { s.task = null; s.job = k.kind; yield* this[k.kind](s, k.room, k); s.job = s.pushing = s.pose = s.mood = null; } yield; }
+  }
+  // Режиссёр: одно событие за раз, чтобы за историей было легко следить
+  *direct() {
+    yield* this.wait(1.5); let r = null;
     while (true) {
-      s.job = s.pushing = s.pose = null; const r = s.goal = this.chooseRoom(s);
-      if (!r.shut) { if (yield* this.go(s, { x: r.door, y: r.b - 60 }, 78)) yield* this.search(s, r); continue; }
-      const n = this.seekers.filter(o => o !== s && o.goal === r && o.job === 'push').length, plan = [['think', .5]];
-      if (n < 2) plan.push(['push', n ? 5 : 2.2]); if (!this.seekers.some(o => o.job === 'jump')) plan.push(['jump', s.tried === 'jump' ? .6 : 2]);
-      let k = this.rnd() * plan.reduce((a, b) => a + b[1], 0); const act = (plan.find(p => (k -= p[1]) <= 0) || plan[0])[0];
-      s.job = s.tried = act; yield* this[act](s, r); s.pushing = s.pose = s.mood = null; yield;
-    }
-  }
-  chooseRoom(s) {
-    const w = this.rooms.map(r => {
-      let v = 1; if (this.time - r.checked < 40) v *= .06; if (r.checked > 0 && !this.hiders.some(h => h.home === r && !h.found)) v *= .02;
-      if (this.time - r.hint < 12) v *= 3; if (this.pushers(r).length === 1) v *= 3; if (!r.shut) v *= 3; if (s.goal === r) v *= 1.6; return v;
-    });
-    return this.rnd() * (w[0] + w[1]) < w[0] ? this.rooms[0] : this.rooms[1];
-  }
-  *think(s) { s.pose = 'shrug'; this.say(s, LINES.think); yield* this.wait(1.8); s.pose = null; }
-  *push(s, r) {
-    if (!(yield* this.go(s, { x: r.door + 10 - s.id % 2 * 20, y: r.b + 34 }, 80, { clumsy: true, until: () => !r.shut })) || this.pushers(r).length > 1) return;
-    s.x = r.door + (this.pushers(r).some(o => o.x < r.door) ? 16 : -16); s.y = r.b + 20;
-    s.dir = { x: 0, y: -1 }; s.pose = 'push'; s.pushing = r; const stop = this.time + this.r(8, 12); let shout = 0; this.say(s, this.pushers(r).length > 1 ? LINES.push : LINES.help, true);
-    while (r.shut && this.time < stop) {
-      if ((shout += this.dt) > 3) { shout = 0; this.say(s, LINES.push); this.emit('knock', r.cube); r.cube.shake = .4; }
-      if (r.push >= 1) { this.breach(r, s, 'push'); s.pushing = s.pose = null; yield* this.wait(.9); return; }
+      const next = this.chooseRoom(r); r = next; let kind = this.chance(.55) ? 'push' : 'jump';
+      for (let i = 0; i < 3 && r.shut && !this.inRoom(r, 'seek').length; i++) {
+        yield* this.play(kind, r); kind = kind === 'push' ? 'jump' : 'push';
+        if (r.shut && !this.inRoom(r, 'seek').length && this.chance(.4)) yield* this.play('think', r);
+      }
+      if (!r.shut || this.inRoom(r, 'seek').length) yield* this.play('search', r);
       yield;
     }
-    s.pushing = s.pose = null; if (r.shut) { s.mood = 'dizzy'; this.say(s, LINES.tired); yield* this.wait(1.4); }
+  }
+  chooseRoom(last) {
+    const left = r => this.hiders.some(h => h.home === r && !h.found), score = r => (left(r) ? 2 : r.checked > 0 ? -9 : 1) - (r === last ? 1.5 : 0) + (this.time - r.hint < 15 ? 1 : 0) - (r.checked > 0 ? 1 : 0) + this.rnd();
+    return score(this.rooms[0]) > score(this.rooms[1]) ? this.rooms[0] : this.rooms[1];
+  }
+  *play(kind, r) {
+    while (this.seekers.some(s => s.busy)) yield;
+    const act = this.act = { kind, room: r, force: 0 }; this.story = { push: 'Толкают кубик', jump: 'Прыжок через стену', search: 'Ищут в комнате', think: 'Думают, как войти' }[kind];
+    const inside = this.seekers.filter(s => this.roomAt(s) === r), crew = [...this.seekers].sort((a, b) => (a.last || 0) - (b.last || 0));
+    act.crew = kind === 'search' ? (r.shut ? inside : [...inside, ...crew.filter(s => !inside.includes(s))].slice(0, Math.max(2, inside.length))) : crew.slice(0, kind === 'jump' ? 1 : 2);
+    if (kind === 'jump') act.crew[0].last = this.time;
+    act.ok = this.chance((kind === 'push' ? act.crew.length > 1 ? .4 : .3 : .42) * r.ease);
+    this.seekers.forEach((s, i) => { s.task = act.crew.includes(s) ? act : { kind: 'watch', room: r, act, n: i }; });
+    const stop = this.time + 40; let settled = 0;
+    // Событие закончено, когда все участники освободились
+    while (this.time < stop && settled < .3) { settled = act.crew.some(s => s.task || s.job || s.busy) ? 0 : settled + this.dt; yield; }
+  }
+  // Остальные не мешают: стоят рядом, смотрят и переживают
+  *watch(s, r, k) {
+    const x = r.door + (r.id ? -1 : 1) * (62 + k.n * 30) , y = this.rooms[0].b + 62 + k.n % 2 * 26, quit = () => !!s.task;
+    if (this.roomAt(s)) { yield* this.unlock(s, this.roomAt(s)); } yield* this.go(s, this.near(x, y), 84, { until: quit }); let talk = this.r(2, 5);
+    while (!s.task && this.act === k.act) {
+      this.face(s, k.act.kind === 'jump' ? k.act.crew[0] : { x: r.door, y: r.b });
+      if (k.act.flop) { k.act.flop = false; s.hop = .5; this.say(s, LINES.care, true); s.pose = 'laugh'; yield* this.wait(1.3); s.pose = null; }
+      if ((talk -= this.dt) < 0) { talk = this.r(5, 9); if (k.act.kind !== 'search') this.say(s, LINES.cheer); }
+      yield;
+    }
+  }
+  *think(s, r) { yield* this.go(s, this.near(r.door + (s.id % 2 ? 40 : -40), r.b + 50), 80); s.dir = { x: 0, y: -.5 }; s.pose = 'shrug'; this.say(s, LINES.think); yield* this.wait(2); }
+  *push(s, r, act) {
+    const lead = act.crew[0] === s, alone = act.crew.length < 2, dx = alone ? 0 : lead ? -17 : 17;
+    yield* this.go(s, { x: r.door + dx, y: r.b + 34 }, 84); s.x = r.door + dx; s.y = r.b + 21; s.dir = { x: 0, y: -1 }; s.pose = 'push'; s.pushing = r;
+    if (!lead) { while (!act.over && !act.crew[0].busy) yield; }
+    else {
+      for (let e = 0; !alone && act.crew[1].pushing !== r && e < 6; e += this.dt) yield;
+      this.say(s, alone ? ['Сам справлюсь', 'И-и-и раз!'] : LINES.push, true); const top = this.r(.5, .82), beats = 4;
+      // Толкают рывками: кубик то поддаётся, то съезжает обратно
+      for (let b = 1; b <= beats && r.shut; b++) {
+        const from = r.push, to = Math.min(1, (act.ok ? b / beats : top * Math.sin(b / beats * 2.2) / .95) + act.force); this.emit('knock', r.cube); r.cube.shake = .4;
+        for (let e = 0; e < 1.7; e += this.dt) { r.push = from + (to - from) * Math.min(1, e / .7) - Math.max(0, e - .8) * .05; yield; }
+        if (to >= 1) break; if (b === 2) this.say(s, LINES.push);
+      }
+      const won = r.push > .9 && r.shut; act.over = true; if (won) { this.breach(r, s, 'push'); for (const o of act.crew) { o.pushing = o.pose = null; o.hop = .6; } }
+    }
+    s.pushing = s.pose = null; if (r.shut) { s.mood = 'dizzy'; if (lead) this.say(s, LINES.tired, true); s.pose = 'stun'; yield* this.wait(1.5); } else yield* this.wait(.8);
   }
   // Полёт по дуге от точки к точке
   *fly(c, to, high, time) {
@@ -266,22 +310,22 @@ class World {
     for (let e = 0; e < time; e += this.dt) { const k = e / time; c.x = a.x + (to.x - a.x) * k; c.y = a.y + (to.y - a.y) * k; c.z = Math.sin(k * Math.PI) * high; yield; }
     c.x = to.x; c.y = to.y; c.z = 0; c.air = false;
   }
-  *jump(s, r) {
+  *jump(s, r, act) {
     const T = this.tramp, side = r.id ? -1 : 1; // разбег с дальней от комнаты стороны
-    if (!(yield* this.go(s, { x: T.x + side * 96, y: T.y - 14 }, 80, { clumsy: true, until: () => !r.shut }))) return;
-    this.say(s, LINES.jump, true); yield* this.wait(.7); const land = () => { T.dip = 1; this.emit('boing', s); };
+    yield* this.go(s, { x: T.x + side * 92, y: T.y - 14 }, 84);
+    this.say(s, LINES.jump, true); this.face(s, T); yield* this.wait(.9); const land = () => { T.dip = 1; this.emit('boing', s); };
     yield* this.fly(s, { x: T.x, y: T.y - 18 }, 40, .45); land();
-    for (const h of [46, 82]) { yield* this.fly(s, { x: T.x, y: T.y - 18 }, h, .55 + h / 260); land(); }
-    if (this.chance(.62 * r.ease)) {
-      const p = this.near(r.door - side * this.r(-20, 90) + side * 60, this.r(r.y + r.h * .45, r.b - 90)); yield* this.fly(s, p, 210, 1.25);
-      s.hop = .4; this.emit('fall', s); this.breach(r, s, 'jump'); yield* this.wait(.8); yield* this.search(s, r); return;
+    for (const h of [44, 78]) { yield* this.fly(s, { x: T.x, y: T.y - 18 }, h, .55 + h / 240); land(); }
+    if (act.ok) {
+      const p = this.near(r.door + side * this.r(60, 100), this.r(r.y + r.h * .5, r.b - 60)); yield* this.fly(s, p, 170, 1.35);
+      s.hop = .4; this.emit('fall', s); this.breach(r, s, 'jump'); s.pose = 'dance'; yield* this.wait(1.1); s.pose = null; return;
     }
     // Не долетел: шлёпнулся о стену и сполз во двор
-    yield* this.fly(s, this.near(r.door + side * this.r(70, 120), r.b + 36), 120, .95);
-    s.pose = 'fall'; s.mood = 'dizzy'; this.emit('fall', s); this.say(s, LINES.flop, true); yield* this.wait(1.9);
+    yield* this.fly(s, this.near(r.door + side * this.r(64, 90), r.b + 34), 105, .95);
+    s.pose = 'fall'; s.mood = 'dizzy'; act.flop = true; this.emit('fall', s); this.say(s, LINES.flop, true); yield* this.wait(2);
   }
   *search(s, r) {
-    s.job = 'search';
+    s.job = 'search'; if (this.roomAt(s) !== r) yield* this.go(s, { x: r.door + (s.id % 2 ? 50 : -50), y: r.b - 34 }, 78);
     for (let i = 0; i < 3; i++) {
       yield* this.go(s, this.lookPoint(r), 52);
       for (const d of [[-1, 0], [0, -1], [1, 0], [0, 1]].sort(() => this.rnd() - .5).slice(0, 3)) { s.dir = { x: d[0], y: d[1] }; s.pose = 'look'; yield* this.wait(.75); }
@@ -296,7 +340,7 @@ class World {
     const g = this.gaze(s), ray = { s, h, t: 0, life: 3, from: { x: s.x, y: s.y }, to: g.x ? { x: h.x, y: s.y } : { x: s.x, y: h.y } }; this.rays.push(ray);
     this.setBrain(h, this.outBrain(h, r)); this.setBrain(s, this.sawBrain(s, r, ray, g)); s.busy = h.busy = true;
     this.face(s, h); this.face(h, s); this.emit('found', h);
-    if (this.foundCount === this.hiders.length) this.finishIn = 9;
+    this.story = 'Нашли!'; if (this.foundCount === this.hiders.length) this.finishIn = 9;
   }
   *sawBrain(s, r, ray, g) {
     s.pushing = null; s.mood = 'wow';
@@ -306,7 +350,7 @@ class World {
       s.moving = this.dist(s, ray.to) < 110 && this.clear(p, p); if (s.moving) { s.x = p.x; s.y = p.y; s.walk += v; ray.from = { x: s.x, y: s.y }; } yield;
     }
     s.moving = false; this.say(s, LINES.found, true); s.pose = 'point'; s.mood = 'happy'; yield* this.wait(1.9); s.pose = s.mood = null; s.busy = false;
-    if (this.roomAt(s) === r) { if (this.inRoom(r, 'hide').length) yield* this.search(s, r); else { r.checked = this.time; yield* this.wait(1.5); yield* this.unlock(s, r); yield* this.go(s, { x: r.door, y: r.b + 44 }, 78); } }
+    this.story = 'Ищут остальных'; if (this.roomAt(s) === r) { if (this.inRoom(r, 'hide').length) yield* this.search(s, r); else { r.checked = this.time; yield* this.wait(1.5); yield* this.unlock(s, r); yield* this.go(s, { x: r.door, y: r.b + 44 }, 78); } }
     yield* this.seekBrain(s);
   }
   // Попавшийся сам отодвигает кубик и спокойно уходит на полосу за краем карты
@@ -321,7 +365,7 @@ class World {
   // ---------- шалости зрителя ----------
   poke(what, x, y) {
     if (what.look) { what.asleep = false; what.hop = .7; this.emit('giggle', what); if (what.nook) { what.lift = 1.4; what.home.hint = this.time; this.say(what, LINES.hush, true); } else this.say(what, LINES.poke, true); return; }
-    if (what.isCube) { what.shake = 1.2; this.emit('knock', what); if (what.room.shut && this.phase === 'seek') what.room.push = Math.min(1, what.room.push + .12); return; }
+    if (what.isCube) { what.shake = 1.2; this.emit('knock', what); if (this.act?.kind === 'push' && this.act.room === what.room) this.act.force += .3; return; }
     if (what.isTramp) { what.dip = 1; this.emit('boing', this.chars[0]); return; }
     this.emit('tap', { x, y }); for (const c of this.chars) if (!c.pose && !c.moving && !c.nook && !c.air && this.dist(c, { x, y }) < 220) this.face(c, { x, y });
   }
@@ -335,15 +379,19 @@ class World {
     for (const c of this.chars) { c.brain.next(); c.hop = Math.max(0, c.hop - dt * 2.2); if (c.say && (c.say.t += dt) > c.say.life) c.say = null; }
     this.tramp.dip = Math.max(0, this.tramp.dip - dt * 1.8);
     for (const r of this.rooms) {
-      const n = this.pushers(r).length, held = this.hiders.filter(h => h.holding && h.home === r).length, q = r.cube; q.shake = Math.max(0, q.shake - dt * 1.6);
-      if (r.shut) { r.push = Math.max(0, Math.min(1, r.push + dt * (n ? r.ease * ([0, .07, .155][Math.min(2, n)] - held * .035) : -.012))); q.y = r.b - 3 - r.push * 13; }
+      const n = this.pushers(r).length, q = r.cube; q.shake = Math.max(0, q.shake - dt * 1.6);
+      if (r.shut) { if (!n) r.push = Math.max(0, r.push - dt * .5); q.y = r.b - 3 - r.push * 24; }
       else if (this.phase !== 'count' && q.y > r.rest) q.y = Math.max(r.rest, q.y - dt * 150);
     }
     this.rays = this.rays.filter(q => (q.t += dt) < q.life);
-    if (this.phase === 'seek') for (const s of this.seekers) {
-      if (s.busy || s.air || !this.roomAt(s) || ['fall', 'push', 'shrug'].includes(s.pose)) continue;
-      const g = this.gaze(s);
-      for (const h of this.hiders) { if (h.found || h.busy) continue; const d = this.line(s, h); if (d && d.x === g.x && d.y === g.y) { this.spotted(s, h); break; } }
+    if (this.phase === 'seek') {
+      this.director.next();
+      // Нужно задержать взгляд на долю секунды: иногда человечек успевает ускользнуть
+      for (const h of this.hiders) {
+        if (h.found) continue;
+        const s = this.seekers.find(s => { if (!this.looking(s)) return false; const g = this.gaze(s), d = this.line(s, h); return d && d.x === g.x && d.y === g.y; });
+        if (s) { if ((h.seen = (h.seen || 0) + dt) > .22) this.spotted(s, h); } else { if (h.seen > .05 && !h.found) this.say(h, LINES.dodge); h.seen = 0; }
+      }
     }
   }
 }

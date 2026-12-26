@@ -86,7 +86,7 @@ function star(g, x, y, r, c) { g.beginPath(); for (let i = 0; i < 10; i++) { con
 // ---------- площадка: ровные спокойные плоскости, без узоров ----------
 function board(g, w, m, v) {
   g.fillStyle = m.bg; g.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); const P = w.plan, y0 = w.rooms[0].b + 6;
-  rr(g, 12, y0, w.W - 24, P.edge - y0 + 4, 26, m.yard); rr(g, w.W / 2 - 230, P.side - 32, 460, 62, 24, mix(m.bg, m.yard, .55));
+  rr(g, 12, y0, w.W - 24, P.edge - y0 + 4, 26, m.yard); rr(g, w.W / 2 - 215, P.side - 28, 430, 54, 24, mix(m.bg, m.yard, .55));
   for (const r of w.rooms) { rr(g, r.x - 12, r.y - 50, r.w + 24, r.h + 62, 8, m.wall); g.fillStyle = mix(m.wall, m.floor, .35); g.fillRect(r.x, r.y - 38, r.w, 38); g.fillStyle = m.floor; g.fillRect(r.x, r.y, r.w, r.h + WALL); rr(g, r.x - 12, r.y - 50, r.w + 24, 12, 6, m.top); }
 }
 function drawWall(g, q, m) {

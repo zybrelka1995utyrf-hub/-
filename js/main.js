@@ -19,7 +19,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* не страшно */ } };
 
   // ---------- камера и заранее нарисованные слои ----------
-  let world, view = {}, ground, cube, parts = [], paused = false, clock = 0;
+  let world, view = {}, ground, cube, cam, parts = [], paused = false, clock = 0;
   const map = () => MAPS.find(m => m.id === S.map);
   function newWorld() {
     parts = []; world = new World(map(), view.portrait, S.people, S.seek, S.hide, { emit: onEvent });
@@ -30,7 +30,8 @@
     const portrait = w / (h - top - bottom) < .95, flip = portrait !== view.portrait;
     cv.width = w * d; cv.height = h * d;
     const P = PLANS[portrait ? 1 : 0], mw = P.W, mh = P.H - P.top, s = Math.min(w / mw, (h - top - bottom) / mh);
-    view = { w, h, d, s, portrait, ox: (w - mw * s) / 2, oy: top + ((h - top - bottom) - mh * s) / 2 - P.top * s };
+    view = { w, h, d, s, portrait, ox: (w - mw * s) / 2, oy: top + ((h - top - bottom) - mh * s) / 2 - P.top * s, cx: w / 2, cy: top + (h - top - bottom) / 2 };
+    view.home = { x: (view.cx - view.ox) / s, y: (view.cy - view.oy) / s, z: 1 }; cam = { ...view.home }; aim();
     view.box = { x0: -view.ox / s, y0: -view.oy / s, x1: (w - view.ox) / s, y1: (h - view.oy) / s };
     if (flip || !world) newWorld(); else { paint(); if (paused) draw(); }
   }
@@ -40,6 +41,18 @@
     ground = layer(cv.width, cv.height); const q = ground.getContext('2d'); q.setTransform(d * s, 0, 0, d * s, d * ox, d * oy); board(q, world, map(), box);
     cube = layer(90 * d * s, 90 * d * s); const x = cube.getContext('2d'); x.setTransform(d * s, 0, 0, d * s, 45 * d * s, 84 * d * s); drawCube(x, map());
     document.body.style.background = map().bg;
+  }
+
+  // Камера мягко приближается к главному событию, но полосу с попавшимися не прячет. S, X, Y — масштаб и сдвиг с её учётом
+  function aim() { const z = view.s * cam.z; view.S = z; view.X = view.cx - cam.x * z; view.Y = view.cy - cam.y * z; }
+  function moveCamera(dt) {
+    let to = view.home; const q = world.rays[0], a = world.act, max = view.portrait ? .5 : 1;
+    if (!calm) {
+      if (q) to = { x: (q.from.x + q.to.x) / 2, y: (q.from.y + q.to.y) / 2 - 20, z: 1 + .32 * max };
+      else if (world.phase === 'seek' && a?.kind === 'push') to = { x: (a.room.door + view.home.x) / 2, y: view.home.y + 8, z: 1 + .1 * max };
+      else if (world.phase === 'seek' && a?.kind === 'search') to = { x: (a.room.door + view.home.x) / 2, y: view.home.y + 8, z: 1 + .1 * max };
+    }
+    const k = Math.min(1, dt * 1.5); for (const i of ['x', 'y', 'z']) cam[i] += (to[i] - cam[i]) * k; aim();
   }
 
   // ---------- частицы и события ----------
@@ -90,6 +103,13 @@
     const sits = c.nook && !c.moving && !c.pose; // сбоку от кубика — на корточках
     drawPerson(g, { ...c, t: clock, pose: sits ? 'sit' : c.air ? 'dance' : c.pose, dir: sits ? lookDir(c) : c.dir, moving: c.moving || c.pose === 'push', walk: c.pose === 'push' ? clock * 45 : c.walk }); g.restore();
   }
+  // Взгляд виден всегда: ряд точек до первой преграды. Коснётся человечка — нашли
+  function drawGaze() {
+    for (const s of world.seekers) if (world.looking(s)) {
+      const e = world.beam(s), n = Math.hypot(e.x - s.x, e.y - s.y), dx = (e.x - s.x) / (n || 1), dy = (e.y - s.y) / (n || 1);
+      g.fillStyle = S.map === 'office' ? '#e3d3aa' : '#a8605a'; for (let i = 26 + (calm ? 0 : clock * 22 % 16); i < n; i += 16) { g.globalAlpha = .5 * Math.min(1, (n - i) / 30 + .3); g.beginPath(); g.arc(s.x + dx * i, s.y + dy * i, 3.2, 0, 7); g.fill(); } g.globalAlpha = 1;
+    }
+  }
   // Пунктир от глаз ищущего к найденному: сначала дорисовывается, потом «бежит»
   function drawRays() {
     for (const q of world.rays) {
@@ -100,11 +120,12 @@
     }
   }
   function draw() {
-    const { d, s, ox, oy } = view, m = map(), T = world.tramp; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ground, 0, 0); g.setTransform(d * s, 0, 0, d * s, d * ox, d * oy);
+    const { d, S: s, X: ox, Y: oy } = view, m = map(), T = world.tramp; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = m.bg; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(ground, d * (ox - view.ox * cam.z), d * (oy - view.oy * cam.z), cv.width * cam.z, cv.height * cam.z); g.setTransform(d * s, 0, 0, d * s, d * ox, d * oy);
     const list = [...world.cubes.map(q => ({ y: q.y, f: () => drawCubeAt(q) })), ...world.walls.map(w => ({ y: w.y + w.h, f: () => drawWall(g, w, m) })),
       { y: T.y, f: () => { shade(T.x + 4, T.y - 14, 60, 21); g.save(); g.translate(T.x, T.y); drawTramp(g, m, T.dip); g.restore(); } },
       ...world.chars.map(c => { const q = behind(c); return q ? { y: q.y - .1, f: () => drawHidden(c, q) } : { y: c.air ? 9999 : c.y, f: () => drawChar(c) }; })].sort((a, b) => a.y - b.y);
-    for (const o of list) o.f();
+    drawGaze(); for (const o of list) o.f();
     drawRays();
     for (const p of parts) {
       const a = 1 - p.t / p.life; g.globalAlpha = Math.max(0, Math.min(1, a * 1.6));
@@ -117,12 +138,14 @@
   }
   // Имена и реплики рисуются в пикселях экрана, чтобы текст всегда читался
   function labels() {
-    const { d, s, ox, oy, w } = view; g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle'; g.textAlign = 'center';
+    const { d, S: s, X: ox, Y: oy, w } = view; g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle'; g.textAlign = 'center';
     g.font = '14px "Balsamiq Sans",sans-serif';
-    if (!world.foundCount) { g.fillStyle = map().ink; g.fillText('Сюда уходят попавшиеся', world.W / 2 * s + ox, (world.plan.side + 1) * s + oy); }
+    if (!world.foundCount) { g.fillStyle = map().ink; g.fillText('Сюда уходят попавшиеся', world.W / 2 * s + ox, world.plan.side * s + oy); }
     g.font = '13px "Balsamiq Sans",sans-serif';
-    for (const c of world.chars) {
-      if (!c.look.name) continue; const q = behind(c), p = { x: c.x, y: q ? q.y : c.y - (c.z || 0) }, x = p.x * s + ox, y = (p.y + 4) * s + oy + 10, m = g.measureText(c.look.name).width + 14;
+    const names = [];
+    for (const c of [...world.chars].sort((a, b) => a.y - b.y)) {
+      if (!c.look.name) continue; const q = behind(c), p = { x: c.x, y: q ? q.y : c.y - (c.z || 0) }, x = p.x * s + ox, m = g.measureText(c.look.name).width + 14; let y = (p.y + 4) * s + oy + 10;
+      for (let n = 0; n < 6 && names.some(q => Math.abs(q.y - y) < 19 && Math.abs(q.x - x) < (q.m + m) / 2 + 2); n++) y += 20; names.push({ x, y, m });
       rr(g, x - m / 2, y - 9, m, 18, 9, c.role === 'seek' ? '#e3d3aa' : 'rgba(255,255,255,.85)'); g.fillStyle = '#453d49'; g.fillText(c.look.name, x, y + 1);
     }
     g.font = '15px "Balsamiq Sans",sans-serif';
@@ -139,23 +162,23 @@
   // ---------- время ----------
   let last = 0, zzz = 0, shown = '';
   function step(dt) {
-    clock += dt; world.update(dt);
+    clock += dt; world.update(dt); moveCamera(dt);
     zzz -= dt; if (zzz < 0) { zzz = 1.1; for (const c of world.chars) { const a = anchor(c); if (c.asleep) parts.push({ x: a.x + 14, y: a.y + 10, vx: 8, vy: -24, g: 0, t: 0, life: 1.8, k: 'text', text: 'z', c: '#ffffff', r: 26 }); else if (c.mood === 'scared') parts.push({ x: a.x + 18, y: a.y + 18, vx: 10, vy: -10, g: 90, t: 0, life: .7, k: 'dot', c: '#a9c4cf', r: 6 }); } }
     for (const p of parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; } parts = parts.filter(p => p.t < p.life);
   }
   function hud() {
-    const p = world.phase, n = world.nHide, line = paused ? 'Пауза' : p === 'count' ? 'Прячутся…' : p === 'seek' ? `Найдено: ${world.foundCount} из ${n}` : 'Меняемся ролями';
-    if (line !== shown) $('line').textContent = shown = line;
+    const p = world.phase, line = paused ? 'Пауза' : p === 'end' ? 'Меняются ролями' : world.story, key = line + world.foundCount + '/' + world.nHide;
+    if (key !== shown) { shown = key; $('line').textContent = line; $('pips').innerHTML = Array.from({ length: world.nHide }, (_, i) => `<i class="${i < world.foundCount ? 'on' : ''}"></i>`).join(''); $('pips').setAttribute('aria-label', `Найдено ${world.foundCount} из ${world.nHide}`); }
     $('bar').style.transform = `scaleX(${Math.max(0, 1 - world.t / (p === 'count' ? TIME.count : p === 'seek' ? TIME.seek : 10))})`;
   }
   function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-    if (!paused) { step(dt * S.speed); draw(); } hud(); requestAnimationFrame(frame);
+    if (!paused) { step(dt * S.speed * (world.rays.some(q => q.t < .8) ? .6 : 1)); draw(); } hud(); requestAnimationFrame(frame);
   }
 
   // ---------- касания ----------
   function hit(e) {
-    const x = (e.clientX - view.ox) / view.s, y = (e.clientY - view.oy) / view.s, near = c => { const a = anchor(c); return Math.hypot(x - a.x, (y - a.y - 42) * .8) < Math.max(34, 24 / view.s); };
+    const x = (e.clientX - view.X) / view.S, y = (e.clientY - view.Y) / view.S, near = c => { const a = anchor(c); return Math.hypot(x - a.x, (y - a.y - 42) * .8) < Math.max(34, 24 / view.S); };
     const c = world.chars.filter(near).sort((a, b) => Math.abs(anchor(a).x - x) - Math.abs(anchor(b).x - x))[0], T = world.tramp;
     const q = world.cubes.find(q => Math.abs(x - q.x) < CUBE.w / 2 + 4 && y < q.y + 4 && y > q.y - CUBE.h);
     return { what: c || q || (Math.abs(x - T.x) < 60 && y < T.y + 6 && y > T.y - 50 ? T : {}), x, y };
@@ -185,7 +208,7 @@
   $('maps').innerHTML = MAPS.map(m => `<button data-id="${m.id}"><canvas width="264" height="120"></canvas><span>${m.name}</span></button>`).join('');
   $('maps').querySelectorAll('button').forEach((b, i) => {
     const m = MAPS[i], x = b.querySelector('canvas').getContext('2d'), w = new World(m, false, [S.people[0], S.people[1]], 1, 1);
-    x.scale(.27, .27); x.translate(-12, -62); board(x, w, m, { x0: 0, y0: 0, x1: 1000, y1: 700 });
+    x.scale(.34, .34); x.translate(-2, -30); board(x, w, m, { x0: 0, y0: 0, x1: 1000, y1: 700 });
     for (const wall of w.walls) drawWall(x, wall, m); for (const q of w.cubes) { x.save(); x.translate(q.x, q.y); drawCube(x, m); x.restore(); }
     b.onclick = () => setMap(m.id);
   });
