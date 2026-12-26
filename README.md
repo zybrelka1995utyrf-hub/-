@@ -160,6 +160,16 @@ npx eas-cli@latest build -p ios --profile production       # для iPhone ну�
 
 `cd mobile && npm run build:demo` собирает в `mobile/dist-demo/` веб-версию, которую можно положить в любую папку любого статического хостинга: базовый путь определяется при загрузке страницы. На пустом главном экране есть кнопка «Посмотреть на примере» — она создаёт вымышленный профиль, чтобы сразу увидеть разбор. В веб-версии не работают компас, камера телефона и системное меню «Поделиться»; ИИ-тексты показываются в демо-режиме, если сервер не настроен.
 
+### GitHub Pages
+
+Сайт: **https://zybrelka1995utyrf-hub.github.io/-/**
+
+Его собирает и выкладывает `.github/workflows/pages.yml` при каждом изменении ветки `main`. Запустить вручную можно так: Actions → «Сайт на GitHub Pages» → Run workflow.
+
+Один раз в настройках репозитория: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+
+Локальная сборка: `npm run build:pages` (папка `mobile/dist-pages`, базовый путь `/-/`). Файл `404.html` повторяет `index.html`, поэтому обновление страницы на внутреннем экране не ломает приложение.
+
 ### Netlify
 
 В корне репозитория лежит `netlify.toml`, так что достаточно подключить репозиторий в Netlify (Add new site → Import an existing project → GitHub) и выбрать нужную ветку. Netlify сам выполнит `npm run build:netlify` в папке `mobile` и выложит `mobile/dist-demo`. Для ручной загрузки: `cd mobile && npm run build:netlify` и перетащить папку `dist-demo` на app.netlify.com/drop.

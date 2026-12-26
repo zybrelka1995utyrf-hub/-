@@ -6,12 +6,20 @@
 // --root: сайт живёт в корне домена (Netlify и т. п.). Пути становятся
 // абсолютными, а _redirects отдаёт index.html на любой адрес, чтобы
 // обновление страницы на внутреннем экране не ломало приложение.
+//
+// --base=/путь: сайт живёт в подпапке домена (GitHub Pages: /имя-репозитория).
+// Пути абсолютные с этим префиксом, 404.html повторяет index.html — так GitHub
+// Pages открывает приложение при обновлении внутреннего экрана.
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync, readdirSync, rmSync, statSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
-const root = args.includes("--root");
+const baseArg = args.find((a) => a.startsWith("--base="));
+const root = args.includes("--root") || !!baseArg;
+// Префикс абсолютных путей: "" для корня домена, "/-" для подпапки, null — вычисляется в браузере
+const prefix = baseArg ? "/" + baseArg.slice(7).replace(/^\/+|\/+$/g, "") : root ? "" : null;
+if (prefix === "/") throw new Error("--base: укажите подпапку, например --base=/-");
 const out = args.find((a) => !a.startsWith("--")) ?? "dist-demo";
 rmSync(out, { recursive: true, force: true });
 execSync(`npx expo export --platform web --output-dir ${out}`, {
@@ -38,27 +46,31 @@ for (const file of walk(join(out, "bundle"))) {
 
 const indexPath = join(out, "index.html");
 let html = readFileSync(indexPath, "utf8")
-  .replaceAll('"/__SB__/_expo/', root ? '"/bundle/' : '"bundle/')
-  .replaceAll('"/__SB__/', root ? '"/' : '"')
+  .replaceAll('"/__SB__/_expo/', root ? `"${prefix}/bundle/` : '"bundle/')
+  .replaceAll('"/__SB__/', root ? `"${prefix}/` : '"')
   .replace('<html lang="en">', '<html lang="ru">')
   .replace(
     "<title>Созвездие</title>",
     `<title>Созвездие</title>
     <meta name="claude:search" content="Демо мобильного приложения «Созвездие»: натальная карта, нумерология, Бацзы, Human Design, совместимость пар и фэн-шуй дома в одном разборе. Тёмно-синий интерфейс с золотом, как на телефоне. Похоже на астрологическое приложение или гороскоп." />
     <meta name="theme-color" content="#0A0918" />
-    <link rel="manifest" href="${root ? "/" : ""}manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="${root ? "/" : ""}apple-touch-icon.png" />
+    <link rel="manifest" href="${root ? `${prefix}/` : ""}manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="${root ? `${prefix}/` : ""}apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Созвездие" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <script>${root ? 'window.__SB = "";' : 'window.__SB = location.pathname.replace(/\\/(index\\.html)?$/, "");'}</script>`,
+    <script>${root ? `window.__SB = ${JSON.stringify(prefix)};` : 'window.__SB = location.pathname.replace(/\\/(index\\.html)?$/, "");'}</script>`,
   );
 if (html.includes("__SB__")) throw new Error("index.html: заглушка базового пути осталась");
 writeFileSync(indexPath, html);
-if (root) writeFileSync(join(out, "_redirects"), "/*  /index.html  200\n");
+if (root && !baseArg) writeFileSync(join(out, "_redirects"), "/*  /index.html  200\n");
+if (baseArg) {
+  writeFileSync(join(out, "404.html"), html);
+  writeFileSync(join(out, ".nojekyll"), "");
+}
 // Манифест: сайт можно установить на главный экран как приложение
-const base = root ? "/" : "./";
+const base = root ? `${prefix}/` : "./";
 writeFileSync(
   join(out, "manifest.webmanifest"),
   JSON.stringify(
