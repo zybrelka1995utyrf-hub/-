@@ -1,5 +1,6 @@
 # Публикация веб-версии «Созвездия» на GitHub Pages:
-# https://zybrelka1995utyrf-hub.github.io/-/
+# https://<владелец>.github.io/<имя-репозитория>/ — адрес берётся из имени репозитория,
+# поэтому после переименования сборка сама перейдёт на новый путь.
 # Запускается при каждом изменении main и вручную (Actions → «Сайт на GitHub Pages» → Run workflow).
 name: Сайт на GitHub Pages
 
@@ -34,7 +35,7 @@ jobs:
       - name: Тесты расчётов
         run: npm test
       - name: Сборка сайта
-        run: npm run build:pages
+        run: node scripts/build-demo.mjs dist-pages --base=/${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: mobile/dist-pages
