@@ -1,80 +1,44 @@
-// Весь звук синтезируется на лету, файлов нет. Браузер разрешает звук только после первого касания.
-const Sound = {
-  ctx: null, on: { music: true, nature: true, fx: true }, volume: .7, muted: false, map: 'home', last: {},
+// Весь звук синтезируется на лету: тихая музыка, колёса и природа
+class Sound {
+  constructor() { this.on = { music: true, nature: true }; this.env = {}; }
   start() {
-    if (this.ctx) return;
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = this.ctx = new A(); this.main = c.createGain(); this.main.connect(c.destination);
-    for (const k of ['music', 'nature', 'fx']) { this[k] = c.createGain(); this[k].connect(this.main); }
-    const n = this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.next = c.currentTime + .2; this.bar = 0; this.apply(); this.setMap(this.map);
-    setInterval(() => this.tick(), 400);
-  },
-  apply() {
-    if (!this.ctx) return; const t = this.ctx.currentTime;
-    this.main.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, .08);
-    for (const [k, v] of [['music', .5], ['nature', .5], ['fx', .8]]) this[k].gain.setTargetAtTime(this.on[k] ? v : 0, t, .15);
-  },
-  run(go) { if (this.ctx) (go ? this.ctx.resume() : this.ctx.suspend()).catch(() => {}); },
-  tone(bus, f, { at = 0, len = .2, vol = .2, type = 'sine', to = f, attack = .008 } = {}) {
-    const c = this.ctx; if (!c) return; const t = (bus === this.fx ? c.currentTime : 0) + at, o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-    o.connect(g).connect(bus); o.start(t); o.stop(t + len + .05);
-  },
-  hiss({ at = 0, len = .2, vol = .2, f = 1800, q = 1, to = f } = {}) {
-    const c = this.ctx; if (!c) return; const t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = this.noiseBuf; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(b).connect(g).connect(this.fx); s.start(t, Math.random()); s.stop(t + len);
-  },
-  // Постоянный фон места: отфильтрованный шум, который медленно «дышит»
-  setMap(id) {
-    this.map = id; if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
-    if (this.bg) { const o = this.bg; o.g.gain.setTargetAtTime(0, t, .4); o.s.stop(t + 2); o.l.stop(t + 2); }
-    const [f, v, rate, deep] = { home: [260, .05, .07, .015], forest: [620, .07, .11, .035], beach: [520, .2, .1, .15], office: [150, .16, .05, .02] }[id];
-    const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
-    s.buffer = this.noiseBuf; s.loop = true; b.type = 'lowpass'; b.frequency.value = f; g.gain.value = 0; g.gain.setTargetAtTime(v, t, .8);
-    l.frequency.value = rate; lg.gain.value = deep; l.connect(lg).connect(g.gain); s.connect(b).connect(g).connect(this.nature); s.start(); l.start(); this.bg = { s, g, l };
-  },
-  tick() {
-    const c = this.ctx; if (c.state !== 'running') return; const beat = .92;
-    if (this.next < c.currentTime) this.next = c.currentTime + .1;
-    while (this.next < c.currentTime + 1.2) {
-      const key = { home: 0, forest: 2, beach: 5, office: -3 }[this.map], hz = n => 261.63 * 2 ** ((n + key) / 12), b = this.bar % 4;
-      const chord = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 9]][Math.floor(this.bar / 4) % 4];
-      if (!b) for (const n of chord) this.tone(this.music, hz(n - 12), { at: this.next, len: beat * 4.6, vol: .05, type: 'triangle', attack: 1.1 });
-      this.tone(this.music, hz(chord[b] - (b ? 0 : 12)), { at: this.next, len: 1.6, vol: .09 });
-      if (Math.random() < .6) { const n = [0, 2, 4, 7, 9, 12, 14, 16][Math.floor(Math.random() * 8)]; const at = this.next + (Math.random() < .35 ? beat / 2 : 0); this.tone(this.music, hz(n + 12), { at, len: 1.9, vol: .075 }); this.tone(this.music, hz(n + 24), { at, len: .7, vol: .018 }); }
-      this.next += beat; this.bar++;
+    if (this.c) { this.c.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C(), G = (v, to) => { const q = c.createGain(); q.gain.value = v; q.connect(to); return q; };
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.connect(c.destination); this.out = G(0, lim); this.out.gain.setTargetAtTime(.8, c.currentTime, 1.6);
+    const len = c.sampleRate * 4, ir = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * .35; d[i] = y * (1 - i / len) ** 2.6; } }
+    this.verb = c.createConvolver(); this.verb.buffer = ir; this.verb.connect(this.out); this.music = G(+this.on.music, this.out); this.mwet = G(+this.on.music * .9, this.verb); this.nat = G(+this.on.nature, this.out); this.nwet = G(+this.on.nature * .5, this.verb);
+    // шум, 6 секунд, концы сведены
+    const n = c.sampleRate * 6, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let y = 0; for (let i = 0; i < n; i++) { y = (y + (Math.random() * 2 - 1) * .06) * .985; d[i] = y * 2.2; } const f = c.sampleRate / 2; for (let i = 0; i < f; i++) { const k = i / f; d[n - f + i] = d[n - f + i] * (1 - k) + d[i] * k; } this.noise = b;
+    this.beds = {}; const bed = (name, type, fr, q, lfo, depth) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = .5; const w = c.createBiquadFilter(); w.type = type; w.frequency.value = fr; w.Q.value = q; const sw = G(1, this.nat), v = G(0, sw); s.connect(w).connect(v); if (lfo) { const o = c.createOscillator(), m = G(depth, sw.gain); o.frequency.value = lfo; o.connect(m); o.start(); } s.start(0, Math.random() * 4); this.beds[name] = v; };
+    bed('rumble', 'lowpass', 150, .5); bed('waves', 'lowpass', 620, .4, .085, .6); bed('wind', 'bandpass', 420, .8, .06, .5); bed('rain', 'highpass', 1700, .3); bed('leaves', 'bandpass', 1500, .5, .11, .5);
+    this.beds.rumble.gain.value = .3; this.at = c.currentTime + .6; this.beat = 0; this.wheel = c.currentTime + .5; this.chirp = this.bird = this.hoot = c.currentTime + 2; this.timer = setInterval(() => this.plan(), 400); this.plan();
+  }
+  tone(f, at, { len = 1, v = .1, type = 'sine', att = .01, to, dry = this.music, wet = this.mwet, cut } = {}) {
+    const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + att); g.gain.setTargetAtTime(0, at + att, Math.max(.02, (len - att) / 4)); let n = o; if (cut) { const w = c.createBiquadFilter(); w.type = 'lowpass'; w.frequency.value = cut; o.connect(w); n = w; } n.connect(g); g.connect(dry); if (wet) g.connect(wet); o.start(at); o.stop(at + len * 1.6 + .2);
+  }
+  thud(at, v) { const c = this.c, s = c.createBufferSource(), w = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; w.type = 'bandpass'; w.frequency.value = 210; w.Q.value = 1.1; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .012); g.gain.setTargetAtTime(0, at + .02, .035); s.connect(w).connect(g).connect(this.nat); s.start(at, Math.random() * 4, .3); }
+  plan() {
+    const c = this.c, now = c.currentTime, till = now + 2.6, R = Math.random, F = n => 220 * 2 ** (n / 12); if (this.at < now) this.at = now + .1; if (this.wheel < now) this.wheel = now + .1;
+    // четыре мягких аккорда по 16 долей, поверх редкие ноты
+    const CH = [[-4, 3, 8, 15], [-7, 0, 5, 12], [-11, 1, 5, 8], [-9, -2, 5, 10]], SC = [8, 10, 12, 15, 17, 20, 22, 24], st = .56;
+    while (this.at < till) {
+      const b = this.beat % 64, ch = CH[b >> 4]; if (b % 16 === 0) for (const n of ch) for (const d of [-.05, .05]) this.tone(F(n + d), this.at, { len: 13, v: .02, att: 3.2, type: 'triangle', cut: 900 }); if (b % 8 === 0) this.tone(F(ch[0] - 12), this.at, { len: 5, v: .055, att: .08 });
+      if (R() < (b % 4 === 0 ? .62 : b % 2 ? .1 : .3)) { this.deg = clamp((this.deg ?? 3) + Math.round(R() * 4 - 2), 0, 7); const f = F(SC[this.deg]), at = this.at + R() * .03, v = .035 + R() * .03; this.tone(f, at, { len: 3.4, v }); this.tone(f * 2, at, { len: 1.4, v: v * .22 }); }
+      this.at += st; this.beat++;
     }
-    const t = c.currentTime;
-    if (this.map === 'forest' && Math.random() < .16) { const f = 2300 + Math.random() * 1500; for (let i = 0; i < 2 + Math.random() * 4; i++) this.tone(this.nature, f, { at: t + i * .13, len: .1, vol: .05, to: f * (i % 2 ? 1.25 : .82) }); }
-    if (this.map === 'beach' && Math.random() < .03) for (let i = 0; i < 3; i++) this.tone(this.nature, 1250, { at: t + i * .32, len: .27, vol: .035, to: 820, type: 'triangle' });
-    if (this.map === 'office' && Math.random() < .1) for (let i = 0; i < 4; i++) this.tone(this.nature, 4200, { at: t + i * .07, len: .05, vol: .012 });
-    if (this.map === 'home' && this.bar % 2) this.tone(this.nature, 1400, { at: t, len: .04, vol: .02 });
-  },
-  play(type, o) {
-    const c = this.ctx; if (!c || c.state !== 'running' || this.muted) return;
-    // Одинаковые звуки не накладываются друг на друга
-    const gap = { step: .09, rustle: .25 }[type] ?? .06; if (c.currentTime - (this.last[type] ?? -9) < gap) return; this.last[type] = c.currentTime;
-    const F = this.fx, p = .9 + ((o?.id || 0) % 5) * .09, T = (f, q) => this.tone(F, f * p, q), H = q => this.hiss(q);
-    const giggle = (n = 5) => { for (let i = 0; i < n; i++) T(620 + (i % 2) * 90 - i * 18, { at: i * .1, len: .085, vol: .09, type: 'triangle', to: 780 * p }); };
-    ({
-      step: () => H({ len: .05, vol: .035, f: 700 + Math.random() * 300 }),
-      rustle: () => { H({ len: .22, vol: .1, f: 2400, to: 1200 }); H({ at: .12, len: .16, vol: .07, f: 1800 }); },
-      knock: () => { T(210, { len: .09, vol: .2, to: 130 }); T(200, { at: .13, len: .09, vol: .16, to: 120 }); },
-      tap: () => T(520, { len: .12, vol: .08, to: 760 }),
-      giggle: () => giggle(), found: () => { [523, 659, 784].forEach((f, i) => this.tone(F, f, { at: i * .09, len: .3, vol: .1, type: 'triangle' })); setTimeout(() => giggle(4), 450); },
-      tada: () => [523, 784, 1046].forEach((f, i) => this.tone(F, f, { at: i * .1, len: .35, vol: .08, type: 'triangle' })),
-      oops: () => T(620, { len: .24, vol: .13, to: 330, type: 'triangle' }),
-      sneeze: () => { H({ len: .32, vol: .34, f: 2600, to: 700 }); T(760, { len: .2, vol: .14, to: 260, type: 'triangle' }); },
-      fall: () => { T(520, { len: .28, vol: .09, to: 160 }); T(110, { at: .26, len: .16, vol: .24, to: 60 }); },
-      snore: () => { H({ len: .9, vol: .06, f: 200, to: 330, q: 3 }); H({ at: 1.1, len: .8, vol: .05, f: 900, to: 500, q: 4 }); },
-      count: () => T(392, { len: .12, vol: .06, type: 'triangle' }),
-      go: () => [392, 523].forEach((f, i) => this.tone(F, f, { at: i * .16, len: .3, vol: .1, type: 'triangle' })),
-      end: () => [523, 659, 587, 784].forEach((f, i) => this.tone(F, f, { at: i * .17, len: .4, vol: .09, type: 'triangle' })),
-slide: () => { H({ len: .9, vol: .2, f: 260, to: 170, q: 2 }); T(92, { len: .8, vol: .1, to: 74, type: 'triangle' }); }, open: () => [440, 659].forEach((f, i) => this.tone(F, f, { at: i * .12, len: .3, vol: .1, type: 'triangle' })),
-      boing: () => { T(170, { len: .34, vol: .16, to: 420, type: 'triangle' }); T(340, { at: .05, len: .24, vol: .05, to: 620 }); },
-    })[type]?.();
-  },
-};
+    while (this.wheel < till) { this.thud(this.wheel, .42); this.thud(this.wheel + .19, .3); this.wheel += 1.12; }
+    const E = this.env, nat = { dry: this.nat, wet: this.nwet };
+    while (this.chirp < till) { const v = (E.crickets || 0) * .011; if (v > .001) for (let k = 0; k < 3; k++) this.tone(4300 + R() * 120, this.chirp + k * .06, { len: .05, v, ...nat }); this.chirp += .7 + R() * .9; }
+    while (this.bird < till) { const v = (E.birds || 0) * .022, f = 2100 + R() * 1500; if (v > .002) for (let k = 0, n = 2 + R() * 4; k < n; k++) this.tone(f * (1 + R() * .25), this.bird + k * .13, { len: .1, v, to: f * (.85 + R() * .4), ...nat }); this.bird += 1.6 + R() * 4; }
+    while (this.hoot < till) { const v = (E.owls || 0) * .035; if (v > .004) { this.tone(392, this.hoot, { len: .35, v, att: .08, ...nat }); this.tone(370, this.hoot + .6, { len: .9, v, att: .1, ...nat }); } this.hoot += 13 + R() * 16; }
+    for (const [k, v] of Object.entries({ waves: E.waves || 0, wind: E.wind || 0, rain: (E.rain || 0) * .5, leaves: (E.leaves || 0) * .45 })) this.beds[k].gain.setTargetAtTime(v, now, 1.6);
+  }
+  set(k, on) { this.on[k] = on; if (!this.c) return; const n = this.c.currentTime, [a, b, w] = k === 'music' ? [this.music, this.mwet, .9] : [this.nat, this.nwet, .5]; a.gain.setTargetAtTime(+on, n, .4); b.gain.setTargetAtTime(on * w, n, .4); }
+  hold(p) { if (this.c) p ? this.c.suspend() : this.c.resume(); }
+  // Отклики на касания
+  fx(k) {
+    if (!this.c) return; const n = this.c.currentTime + .02, q = { dry: this.nat, wet: this.nwet };
+    if (k === 'whistle') for (const [f, v] of [[466, .045], [554, .04], [698, .03]]) { this.tone(f, n, { len: .7, v, att: .08, type: 'triangle', cut: 1500, ...q }); this.tone(f, n + .75, { len: 1.8, v, att: .1, to: f * .97, type: 'triangle', cut: 1500, ...q }); }
+    if (k === 'star') { const f = 880 * 2 ** ([0, 3, 5, 7, 10, 12][Math.random() * 6 | 0] / 12); this.tone(f, n, { len: 2.6, v: .04, ...q }); this.tone(f * 1.5, n + .1, { len: 2, v: .018, ...q }); }
+    if (k === 'drop') this.tone(520, n, { len: .16, v: .07, to: 1150, ...q }); if (k === 'purr') for (let i = 0; i < 16; i++) this.tone(58, n + i * .05, { len: .06, v: .1, type: 'triangle', cut: 300, ...q }); if (k === 'cat') this.tone(620, n, { len: .4, v: .035, att: .07, to: 440, type: 'triangle', cut: 1800, ...q }); if (k === 'soft') this.tone(330, n, { len: .4, v: .05, to: 262, att: .03, ...q }); if (k === 'bell') for (const d of [0, .16]) this.tone(1760, n + d, { len: .7, v: .022, ...q });
+  }
+}

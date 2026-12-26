@@ -1,247 +1,92 @@
-// Сцена на экране и управление
-{
-  const $ = id => document.getElementById(id), cv = $('scene'), g = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const NAMES = ['Боря', 'Тося', 'Лёва', 'Муся', 'Гоша', 'Ася', 'Фёдор', 'Нюра', 'Сёма', 'Зоя'], hatIds = Object.keys(HATS);
-  const defaults = () => NAMES.map((name, i) => ({ name, color: COLORS[[0, 5, 2, 7, 3, 8, 1, 4, 6, 9][i]], hat: ['cap', 'bow', 'pom', 'panama', 'none', 'crown', 'pom', 'bow', 'cone', 'panama'][i], skin: SKINS[[0, 1, 0, 2, 1, 0, 3, 1, 2, 0][i]], hair: HAIRS[i % 6] }));
+(() => {
+  const $ = id => document.getElementById(id), cv = $('film'), g = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DAY = 480, SPEED = calm ? 45 : 85, KEY = 'night-train';
+  const scene = new Scenery(Math.random() * 1e6 | 0), train = new Train(), director = new Director(), sound = new Sound();
+  let quality = 1, slow = 0, v = {}, pal, paused = false, started = false, last = 0, idle = 0, envAt = 0, stars = [], flies = [], ripples = [], shoot = null, wink = 0, rain = 0, lamp = null, light = null;
+  const cam = { e: 0, from: 0, to: 0, k: 1, z: 2, who: 2, wait: 32, wide: true }, drops = Array.from({ length: 150 }, () => [Math.random(), Math.random(), .6 + Math.random() * .6]);
+  try { Object.assign(sound.on, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
-  // ---------- сохранение настроек в этом браузере ----------
-  // Прежние яркие цвета из сохранённых настроек заменяем на спокойные
-  const OLD = ['#e2524a', '#f08a3c', '#f2bd3a', '#58a856', '#2f9c95', '#4c8fd6', '#6a63c9', '#b160b8', '#ec7fa4', '#8a5f48'];
-  const KEY = 'pryatki-1';
-  const S = { map: 'home', seek: 2, hide: 2, speed: 1, volume: 70, muted: false, music: true, nature: true, fx: true, people: defaults() };
-  try {
-    const o = JSON.parse(localStorage.getItem(KEY)) || {}, n = (v, a, b, d) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
-    if (MAPS.some(m => m.id === o.map)) S.map = o.map;
-    S.seek = Math.round(n(o.seek, 1, 5, 2)); S.hide = Math.round(n(o.hide, 1, 5, 2)); S.volume = n(o.volume, 0, 100, 70); if ([.6, 1, 1.7].includes(o.speed)) S.speed = o.speed;
-    for (const k of ['muted', 'music', 'nature', 'fx']) if (typeof o[k] === 'boolean') S[k] = o[k];
-    (Array.isArray(o.people) ? o.people : []).slice(0, 10).forEach((p, i) => { const q = S.people[i]; if (typeof p?.name === 'string') q.name = p.name.slice(0, 12); const c = COLORS[OLD.indexOf(p?.color)] || p?.color; if (COLORS.includes(c)) q.color = c; if (p?.hat in HATS) q.hat = p.hat; if (SKINS.includes(p?.skin)) q.skin = p.skin; if (HAIRS.includes(p?.hair)) q.hair = p.hair; });
-  } catch { /* хранилище недоступно — работаем с настройками по умолчанию */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* не страшно */ } };
-
-  // ---------- камера и заранее нарисованные слои ----------
-  let world, view = {}, ground, cube, cam, parts = [], paused = false, clock = 0;
-  const map = () => MAPS.find(m => m.id === S.map);
-  function newWorld() {
-    parts = []; world = new World(map(), view.portrait, S.people, S.seek, S.hide, { emit: onEvent });
-    paint(); if (paused) draw();
+  function size() {
+    const W = innerWidth, H = innerHeight, D = Math.max(.75, Math.min(2, devicePixelRatio || 1) * quality); cv.width = W * D; cv.height = H * D; const S = Math.min(H / 620, Math.max(W / 1200, .62));
+    v = { W, H, D, S, VW: W / S, VH: H / S, TY: H / S * (W < H ? .8 : .755) }; v.down = v.VH - v.TY; scene.half = v.VW / 2;
   }
-  function layout() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2), top = h < 480 ? 62 : 80, bottom = h < 480 ? 62 : 104;
-    const portrait = w / (h - top - bottom) < .95, flip = portrait !== view.portrait;
-    cv.width = w * d; cv.height = h * d;
-    const P = PLANS[portrait ? 1 : 0], mw = P.W, mh = P.H - P.top, s = Math.min(w / mw, (h - top - bottom) / mh);
-    view = { w, h, d, s, portrait, ox: (w - mw * s) / 2, oy: top + ((h - top - bottom) - mh * s) / 2 - P.top * s, cx: w / 2, cy: top + (h - top - bottom) / 2 };
-    view.home = { x: (view.cx - view.ox) / s, y: (view.cy - view.oy) / s, z: 1 }; cam = { ...view.home }; aim();
-    view.box = { x0: -view.ox / s, y0: -view.oy / s, x1: (w - view.ox) / s, y1: (h - view.oy) / s };
-    if (flip || !world) newWorld(); else { paint(); if (paused) draw(); }
+  // Узкий экран видит поезд не целиком, поэтому взгляд медленно плывёт вдоль вагонов
+  const tail = () => { const free = v.VW - TRAIN, t = scene.clock; return free > 40 ? free / 2 + Math.sin(t * .05) * Math.min(30, free / 3) : lerp(free - 24, 24, .5 - .5 * Math.cos(t * .055)); };
+  const focus = () => cam.who < 3 ? { x: tail() + train.window(cam.who).x, y: -76 } : { x: tail() + 3 * CAR + 170, y: -80 };
+  let R = {};
+  // Камера: чем дальше слой, тем слабее на нём приближение
+  function set(p) {
+    const k = p <= 1 ? .2 + .8 * p : 1.1, e = cam.e, f = focus(), z = 1 + (cam.z - 1) * k * e, fy = v.TY + f.y, ox = f.x * (1 - z) + (v.VW / 2 - f.x) * k * e, oy = fy * (1 - z) + (v.VH * .52 - fy) * k * e, q = v.D * v.S;
+    R = { l: -ox / z - 2, r: (v.VW - ox) / z + 2, z, ox, oy: oy + v.TY * z }; g.setTransform(q * z, 0, 0, q * z, q * ox, q * R.oy); return R;
   }
-  const layer = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
-  function paint() {
-    const { d, s, ox, oy, box } = view;
-    ground = layer(cv.width, cv.height); const q = ground.getContext('2d'); q.setTransform(d * s, 0, 0, d * s, d * ox, d * oy); board(q, world, map(), box);
-    cube = layer(90 * d * s, 90 * d * s); const x = cube.getContext('2d'); x.setTransform(d * s, 0, 0, d * s, 45 * d * s, 84 * d * s); drawCube(x, map());
-    document.body.style.background = map().bg;
+  function shot(dt) {
+    cam.k = Math.min(1, cam.k + dt / 7); const u = cam.k; cam.e = lerp(cam.from, cam.to, u * u * u * (u * (u * 6 - 15) + 10));
+    if ((cam.wait -= dt) > 0) return; cam.wide = !cam.wide; cam.from = cam.e; cam.to = cam.wide ? 0 : 1; cam.k = 0; cam.wait = cam.wide ? 42 + Math.random() * 18 : 21; if (!cam.wide) { cam.who = cam.next ?? 2; cam.next = (cam.who + 1) % 4; cam.z = v.VW < 800 ? 1.9 : 2.3; }
   }
 
-  // Камера мягко приближается к главному событию, но полосу с попавшимися не прячет. S, X, Y — масштаб и сдвиг с её учётом
-  function aim() { const z = view.s * cam.z; view.S = z; view.X = view.cx - cam.x * z; view.Y = view.cy - cam.y * z; }
-  function moveCamera(dt) {
-    let to = view.home; const q = world.rays[0], a = world.act, max = view.portrait ? .5 : 1;
-    if (!calm) {
-      if (q) to = { x: (q.from.x + q.to.x) / 2, y: (q.from.y + q.to.y) / 2 - 20, z: 1 + .32 * max };
-      else if (world.phase === 'seek' && a?.kind === 'push') to = { x: (a.room.door + view.home.x) / 2, y: view.home.y + 8, z: 1 + .1 * max };
-      else if (world.phase === 'seek' && a?.kind === 'search') to = { x: (a.room.door + view.home.x) / 2, y: view.home.y + 8, z: 1 + .1 * max };
-    }
-    const k = Math.min(1, dt * 1.5); for (const i of ['x', 'y', 'z']) cam[i] += (to[i] - cam[i]) * k; aim();
+  function update(dt) {
+    scene.clock += dt; scene.X += SPEED * dt; scene.t = (scene.t + dt / DAY) % 1; pal = palette(scene.t); train.update(dt, SPEED); if (started) shot(dt);
+    const e = started && director.update(dt, scene, v); if (e?.name === 'hedgehog') sound.fx('bell'); wink = Math.max(0, wink - dt);
+    const want = scene.clock > 100 ? ss(.62, .74, noise(scene.clock / 75, 5)) : 0; rain += (want - rain) * dt * .15;
+    for (const s of stars) s.a += dt; stars = stars.filter(s => s.a < 70 && pal.night > .05); for (const r of ripples) r.a += dt; ripples = ripples.filter(r => r.a < 3); if (shoot && (shoot.a += dt) > 1.6) shoot = null;
+    if (!calm && !shoot && pal.night > .7 && rain < .1 && Math.random() < dt / 38) shoot = { a: 0, x: .2 + Math.random() * .6, y: .08 + Math.random() * .2 };
+    const L = scene.land, green = L.is('field', scene.X) + L.is('forest', scene.X) + L.is('village', scene.X) * .5; if (flies.length < 26 * pal.night * green * (1 - rain) && Math.random() < dt * 2) fly(Math.random() * v.VW * 1.2, 30 + Math.random() * 100);
+    for (const f of flies) { f.a += dt; f.x -= SPEED * dt * .55; f.x += Math.sin(f.a * 1.3 + f.s) * 16 * dt + f.vx * dt; f.y += Math.cos(f.a * 1.7 + f.s) * 13 * dt + f.vy * dt; f.vx *= 1 - dt; f.vy *= 1 - dt; } flies = flies.filter(f => f.a < f.life);
+    if ((envAt -= dt) < 0) { envAt = .8; const X = scene.X, sea = L.is('sea', X), dawn = ss(.64, .74, scene.t) * (1 - ss(.94, 1, scene.t)), fo = L.is('forest', X); sound.env = { crickets: pal.night * green * (1 - rain), waves: sea + L.is('bridge', X) * .45, wind: L.is('mountain', X) * .8 + .08, rain: rain * (1 - L.is('mountain', X)), birds: dawn * (1 - rain) * (1 - sea * .7), owls: pal.night * fo, leaves: fo }; }
   }
+  function fly(x, y, burst = 0) { flies.push({ x, y, a: 0, s: Math.random() * 9, life: 7 + Math.random() * 6, vx: (Math.random() - .5) * burst + (burst ? 40 : 0), vy: (Math.random() - .8) * burst }); }
 
-  // ---------- частицы и события ----------
-  const puff = (x, y, n, o) => { if (calm) n = Math.min(n, 2); for (let i = 0; i < n && parts.length < 160; i++) { const a = Math.random() * 6.28, v = o.v * (.4 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), g: o.g || 0, t: 0, life: o.life || .8, c: o.c[i % o.c.length], k: o.k || 'dot', r: o.r || 4, text: o.text }); } };
-  let bannerT;
-  const banner = t => { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 2600); };
-  function onEvent(type, o) {
-    Sound.play(type, o);
-    if (type === 'round') banner('Прячемся!');
-    if (type === 'go') banner('Кто не спрятался…');
-    if (type === 'end') banner(o.allFound ? 'Всех нашли!' : o.noneFound ? 'Никого не нашли!' : 'Нашли, но не всех');
-    if (type === 'found' || type === 'tada') puff(o.x, o.y - 60, 8, { v: 90, up: 90, g: 260, life: 1.3, k: 'paper', c: COLORS, r: 5 });
-    if (type === 'fall') puff(o.x, o.y, 7, { v: 46, up: 10, c: ['#fff7ea'], r: 6 });
-    if (type === 'sneeze') { const a = anchor(o); puff(a.x, a.y + 30, 10, { v: 80, up: 10, c: ['#ffffff', '#d5effa'], r: 4 }); }
-      if (type === 'open') puff(o.x, o.y - 60, 6, { v: 70, up: 60, g: 240, life: 1.1, k: 'paper', c: COLORS, r: 5 });
-    if (type === 'tap') puff(o.x, o.y, 1, { v: 0, k: 'ring', c: ['#ffffff'], life: .6 });
-  }
-
-  // ---------- где на экране голова: там реплики и касания ----------
-  const behind = c => c.nook?.side === 'N' && !c.moving && !c.air ? c.home.cube : null;
-  function anchor(c) {
-    const q = behind(c); if (q) return { x: c.x, y: q.y - CUBE.top - 34 - c.lift * 22 };
-    return { x: c.x, y: c.y - (c.z || 0) - (c.pose === 'fall' ? 40 : 88) };
-  }
-
-  // ---------- кадр ----------
-  const shade = (x, y, a, b) => { g.fillStyle = 'rgba(47,43,58,.13)'; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
-  function drawCubeAt(q) {
-    const a = q.shake && !calm ? Math.sin(q.shake * 26) * q.shake * .03 : 0;
-    // Кубик просвечивает, если его кто-то держит с той стороны
-    const held = world.chars.some(c => c.holding && c.home === q.room); q.fade = (q.fade ?? 1) + ((held ? .72 : 1) - (q.fade ?? 1)) * .12;
-    shade(q.x + 4, q.y - 10, 45, 15); g.save(); g.globalAlpha = q.fade; g.translate(q.x, q.y); g.transform(1, 0, a, 1, 0, 0); g.drawImage(cube, -45, -84, 90, 90); g.restore();
-  }
-  // За кубиком: видна макушка, а когда человечек выглядывает — и глаза
-  function drawHidden(c, q) {
-    const tremble = c.mood === 'scared' && !calm ? Math.sin(clock * 40) * .7 : 0;
-    g.save(); g.translate(c.x + tremble, q.y); g.beginPath(); g.rect(-130, -260, 260, 224); g.clip(); g.translate(0, 61 - CUBE.top - c.lift * 25);
-    drawPerson(g, { ...c, t: clock, moving: false, pose: null, dir: lookDir(c) }); g.restore();
-  }
-  // Спрятавшиеся следят глазами за ближайшим ищущим
-  function lookDir(c) {
-    let b = null, bd = 260; for (const s of world.seekers) { const d = world.dist(s, c); if (d < bd) { bd = d; b = s; } }
-    if (b) return { x: (b.x - c.x) / (bd || 1), y: Math.max(-.6, (b.y - c.y) / (bd || 1)) }; return { x: Math.floor(clock / 2 + c.seed) % 3 - 1, y: .2 };
-  }
-  function drawChar(c) {
-    const z = c.z || 0, k = Math.max(.45, 1 - z / 300); shade(c.x + 3, c.y - 1, 19 * k, 6.5 * k);
-    g.save(); g.translate(c.x, c.y - z - Math.sin(Math.min(1, c.hop) * Math.PI) * 20);
-    const sits = c.nook && !c.moving && !c.pose; // сбоку от кубика — на корточках
-    drawPerson(g, { ...c, t: clock, pose: sits ? 'sit' : c.air ? 'dance' : c.pose, dir: sits ? lookDir(c) : c.dir, moving: c.moving || c.pose === 'push', walk: c.pose === 'push' ? clock * 45 : c.walk }); g.restore();
-  }
-  // Взгляд виден всегда: ряд точек до первой преграды. Коснётся человечка — нашли
-  function drawGaze() {
-    for (const s of world.seekers) if (world.looking(s)) {
-      const e = world.beam(s), n = Math.hypot(e.x - s.x, e.y - s.y), dx = (e.x - s.x) / (n || 1), dy = (e.y - s.y) / (n || 1);
-      g.fillStyle = S.map === 'office' ? '#e3d3aa' : '#a8605a'; for (let i = 26 + (calm ? 0 : clock * 22 % 16); i < n; i += 16) { g.globalAlpha = .5 * Math.min(1, (n - i) / 30 + .3); g.beginPath(); g.arc(s.x + dx * i, s.y + dy * i, 3.2, 0, 7); g.fill(); } g.globalAlpha = 1;
-    }
-  }
-  // Пунктир от глаз ищущего к найденному: сначала дорисовывается, потом «бежит»
-  function drawRays() {
-    for (const q of world.rays) {
-      const k = Math.min(1, q.t / .7), up = 34, x = q.from.x + (q.to.x - q.from.x) * k, y = q.from.y + (q.to.y - q.from.y) * k;
-      g.globalAlpha = Math.min(1, (q.life - q.t) * 2.5); g.lineCap = 'round'; g.setLineDash([12, 13]); g.lineDashOffset = calm ? 0 : -clock * 26;
-      for (const [c, w] of [['#ffffff', 9], ['#a8605a', 5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(q.from.x, q.from.y - up); g.lineTo(x, y - up); g.stroke(); }
-      g.setLineDash([]); if (k === 1) { g.strokeStyle = '#a8605a'; g.lineWidth = 4; g.beginPath(); g.arc(q.to.x, q.to.y - up - 10, 34 + Math.sin(clock * 6) * 2, 0, 7); g.stroke(); } g.globalAlpha = 1;
+  // Солнце и луна; луна спит, но на касание подмигивает
+  function lights() {
+    const t = scene.t, W = v.VW, sun = t > .9 ? t - 1 : t, up = v.TY - HORIZON, rad = Math.min(40, W * .06); lamp = light = null; g.setTransform(v.D * v.S, 0, 0, v.D * v.S, 0, 0);
+    const day = sun < .12 ? { x: W * .7, y: up * (.62 + sun * 4.6), k: 1 - ss(.07, .11, sun) } : t > .68 ? { x: W * (.26 + (t - .68) * .5), y: up * (1.15 - (t - .68) * 3.1), k: ss(.68, .73, t) * (1 - ss(.86, .9, t)) } : null;
+    if (day && day.k > .01) { glow(g, day.x, day.y, rad * 6, [255, 196, 140], .5 * day.k); g.globalAlpha = day.k; ell(g, day.x, day.y, rad, rad, '#ffe6bf'); g.globalAlpha = 1; light = { x: day.x, r: rad * 2, c: [255, 226, 180], a: day.k }; }
+    const m = (t - .15) / .5; if (m > 0 && m < 1) {
+      const a = ss(0, .1, m) * (1 - ss(.9, 1, m)), x = W * (.86 - m * .66), y = up * (.62 - .4 * Math.sin(m * Math.PI)) + 20; lamp = { x, y, r: rad }; glow(g, x, y, rad * 5, [190, 205, 235], .38 * a); g.save(); g.globalAlpha = a; g.translate(x, y); ell(g, 0, 0, rad, rad, '#f5ecd6'); g.fillStyle = 'rgba(196,182,166,.3)'; for (const [q, w, r] of [[-.5, -.45, .16], [.5, .35, .2], [.3, -.6, .1], [-.45, .5, .12]]) ell(g, q * rad, w * rad, r * rad, r * rad * .9);
+      const c = '#a08f86', s = rad / 40; for (const k of [-1, 1]) wink > 0 && k > 0 ? (ell(g, k * 13 * s, -3 * s, 3 * s, 3.8 * s, c)) : arc(g, k * 13 * s, -5 * s, 5 * s, .3, 2.84, c, 2 * s); arc(g, 0, 7 * s, (wink > 0 ? 8 : 5) * s, .4, 2.74, c, 2 * s); g.restore(); if (!light || a > day?.k) light = { x, r: rad * 1.6, c: [235, 236, 240], a };
     }
   }
   function draw() {
-    const { d, S: s, X: ox, Y: oy } = view, m = map(), T = world.tramp; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = m.bg; g.fillRect(0, 0, cv.width, cv.height);
-    g.drawImage(ground, d * (ox - view.ox * cam.z), d * (oy - view.oy * cam.z), cv.width * cam.z, cv.height * cam.z); g.setTransform(d * s, 0, 0, d * s, d * ox, d * oy);
-    const list = [...world.cubes.map(q => ({ y: q.y, f: () => drawCubeAt(q) })), ...world.walls.map(w => ({ y: w.y + w.h, f: () => drawWall(g, w, m) })),
-      { y: T.y, f: () => { shade(T.x + 4, T.y - 14, 60, 21); g.save(); g.translate(T.x, T.y); drawTramp(g, m, T.dip); g.restore(); } },
-      ...world.chars.map(c => { const q = behind(c); return q ? { y: q.y - .1, f: () => drawHidden(c, q) } : { y: c.air ? 9999 : c.y, f: () => drawChar(c) }; })].sort((a, b) => a.y - b.y);
-    drawGaze(); for (const o of list) o.f();
-    drawRays();
-    for (const p of parts) {
-      const a = 1 - p.t / p.life; g.globalAlpha = Math.max(0, Math.min(1, a * 1.6));
-      if (p.k === 'ring') { g.strokeStyle = p.c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, 8 + (1 - a) * 34, 0, 7); g.stroke(); }
-      else if (p.k === 'text') { g.fillStyle = p.c; g.font = `700 ${p.r}px "Balsamiq Sans",sans-serif`; g.textAlign = 'center'; g.fillText(p.text, p.x, p.y); }
-      else if (p.k === 'paper') { g.save(); g.translate(p.x, p.y); g.rotate(p.t * 7 + p.vx); rr(g, -4, -2.5, 8, 5, 1, p.c); g.restore(); }
-      else el(g, p.x, p.y, p.r * a, p.r * a, p.c);
-    }
-    g.globalAlpha = 1; labels();
-  }
-  // Имена и реплики рисуются в пикселях экрана, чтобы текст всегда читался
-  function labels() {
-    const { d, S: s, X: ox, Y: oy, w } = view; g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.font = '14px "Balsamiq Sans",sans-serif';
-    if (!world.foundCount) { g.fillStyle = map().ink; g.fillText('Сюда уходят попавшиеся', world.W / 2 * s + ox, world.plan.side * s + oy); }
-    g.font = '13px "Balsamiq Sans",sans-serif';
-    const names = [];
-    for (const c of [...world.chars].sort((a, b) => a.y - b.y)) {
-      if (!c.look.name) continue; const q = behind(c), p = { x: c.x, y: q ? q.y : c.y - (c.z || 0) }, x = p.x * s + ox, m = g.measureText(c.look.name).width + 14; let y = (p.y + 4) * s + oy + 10;
-      for (let n = 0; n < 6 && names.some(q => Math.abs(q.y - y) < 19 && Math.abs(q.x - x) < (q.m + m) / 2 + 2); n++) y += 20; names.push({ x, y, m });
-      rr(g, x - m / 2, y - 9, m, 18, 9, c.role === 'seek' ? '#e3d3aa' : 'rgba(255,255,255,.85)'); g.fillStyle = '#453d49'; g.fillText(c.look.name, x, y + 1);
-    }
-    g.font = '15px "Balsamiq Sans",sans-serif';
-    const spots = [];
-    for (const c of world.chars) if (c.say) {
-      const a = anchor(c), t = c.say.text, m = g.measureText(t).width + 22, k = calm ? 1 : Math.min(1, c.say.t * 7), ax = a.x * s + ox, x = Math.max(m / 2 + 6, Math.min(w - m / 2 - 6, ax)), y0 = Math.max(24, a.y * s + oy - 20);
-      // Соседние реплики встают одна над другой
-      let y = y0; for (let n = 0; n < 5 && spots.some(q => Math.abs(q.y - y) < 32 && Math.abs(q.x - x) < (q.m + m) / 2 + 4); n++) y -= 34; spots.push({ x, y, m });
-      g.save(); g.globalAlpha = Math.min(1, (c.say.life - c.say.t) * 4); g.translate(ax, y + 20); g.scale(k, k); g.translate(-ax, -y - 20);
-      rr(g, x - m / 2, y - 15, m, 30, 14, '#fff'); g.beginPath(); g.moveTo(ax - 7, y + 13); g.lineTo(ax + 7, y + 13); g.lineTo(ax, y + 22); g.fill(); g.fillStyle = '#453d49'; g.fillText(t, x, y + 1); g.restore();
-    }
+    const s = scene, W = v.VW, H = v.VH, base = () => g.setTransform(v.D * v.S, 0, 0, v.D * v.S, 0, 0), tone = d => mix(pal.haze, pal.dark, d), x = tail();
+    g.setTransform(v.D * v.S, 0, 0, v.D * v.S, 0, 0); s.sky(g, W, H, pal, v); lights(); s.clouds(g, v, pal); base();
+    for (const q of stars) { const a = ss(0, .6, q.a) * (1 - ss(55, 70, q.a)) * pal.night; for (const o of stars) if (o !== q && o.a < q.a && Math.hypot(o.x - q.x, o.y - q.y) * W < 190) { g.strokeStyle = `rgba(255,246,226,${.28 * a * ss(0, 1.5, o.a)})`; g.lineWidth = 1; g.beginPath(); g.moveTo(q.x * W, q.y * W); g.lineTo(o.x * W, o.y * W); g.stroke(); } glow(g, q.x * W, q.y * W, 15 + Math.sin(q.a * 2) * 2, [255, 240, 205], a); ell(g, q.x * W, q.y * W, 2 * a, 2 * a, '#fffaf0'); }
+    if (shoot) { const k = shoot.a / 1.6, q = shoot.x * W + k * 260, w = shoot.y * H + k * 90, z = g.createLinearGradient(q, w, q - 110, w - 38); z.addColorStop(0, `rgba(255,250,235,${Math.sin(k * Math.PI) * .9})`); z.addColorStop(1, 'rgba(255,250,235,0)'); g.strokeStyle = z; g.lineWidth = 2; g.beginPath(); g.moveTo(q, w); g.lineTo(q - 110, w - 38); g.stroke(); }
+
+    let r = set(.04); s.ridge(g, r, .04, 'far', tone(.2), tone(.02), 170); director.draw(g, set, [.06], s, pal, v, train);
+    r = set(.1); s.ridge(g, r, .1, 'mid', tone(.36), tone(.08), 150); r = set(.2); s.water(g, r, pal, light); director.draw(g, set, [.2], s, pal, v, train);
+    r = set(.25); if (s.wet < 1.98) { s.trees(g, r, .25, 'hill', 15, 46, tone(.54)); s.mill(g, r, tone(.56), pal); s.houses(g, r, .25, 'hill', 74, 26, tone(.55), pal); s.ridge(g, r, .25, 'hill', tone(.52), tone(.2), 130); director.draw(g, set, [.25], s, pal, v, train); }
+    r = set(.5); s.trees(g, r, .5, 'near', 34, 112, tone(.74)); s.houses(g, r, .5, 'near', 190, 62, tone(.74), pal); s.ridge(g, r, .5, 'near', tone(.72), tone(.5), 130); director.draw(g, set, [0], s, pal, v, train);
+    r = set(1); s.poles(g, r, pal); const br = s.land.is('bridge', s.X); if (br > .5) train.reflect(g, x, pal, ss(.6, .9, br), s.clock); s.track(g, r, pal, v.down); train.smoke(g, x, pal); train.draw(g, x, pal);
+    if (pal.lit > .3 && br < .7) for (let i = 0; i < 3; i++) { g.save(); g.translate(x + i * CAR + 121, 26); g.scale(1, .22); glow(g, 0, 0, 130, [255, 176, 96], .22 * pal.lit * (1 - br)); g.restore(); }
+    r = set(1.15); s.slope(g, r, pal); director.draw(g, set, [1.15], s, pal, v, train); set(1.15);
+    for (const f of flies) { const a = Math.sin(f.a / f.life * Math.PI) * (.45 + .55 * Math.sin(f.a * 2.6 + f.s) ** 2); glow(g, f.x, f.y, 13, [226, 236, 140], a); ell(g, f.x, f.y, 1.5, 1.5, `rgba(255,252,214,${a})`); }
+    for (const q of ripples) for (let k = 0; k < 3; k++) { const a = q.a - k * .35; if (a < 0) continue; g.strokeStyle = `rgba(255,250,238,${.5 * (1 - a / 3)})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(q.x - q.a * 16, q.y, 6 + a * 30, 2 + a * 8, 0, 0, TAU); g.stroke(); if (!k && q.fish && q.a < 1.1) { const u = q.a / 1.1; g.save(); g.translate(q.x + (u - .5) * 44, q.y - Math.sin(u * Math.PI) * 42); g.rotate((u - .5) * 2.2); g.fillStyle = css(mix(pal.low, pal.dark, .25)); g.scale(-.5, .5); train.shape(g, 'fish'); g.restore(); } }
+    r = set(1.6); s.front(g, r, pal, v.down + 4); base();
+    if (rain > .02) { const sn = s.land.is('mountain', s.X); g.strokeStyle = css(mix(pal.low, [255, 255, 255], .4), .26 * rain * (1 - sn)); g.lineWidth = 1.1; g.beginPath(); for (const [a, b, k] of drops) { const y = (b + s.clock * k * .9) % 1 * H, q = ((a - s.clock * .12 * k) % 1 + 1) % 1 * W; g.moveTo(q, y); g.lineTo(q - 3 * k, y + 17 * k); } g.stroke(); if (sn > .02) { g.fillStyle = `rgba(255,252,246,${.7 * rain * sn})`; g.beginPath(); for (const [a, b, k] of drops) { const y = (b + s.clock * k * .07) % 1 * H, q = ((a - s.clock * .05 * k + Math.sin(s.clock * .5 + b * 9) * .01) % 1 + 1) % 1 * W; g.moveTo(q + k * 2, y); g.arc(q, y, k * 2, 0, TAU); } g.fill(); } }
+    // мягкое затемнение по краям
+    const z = g.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .4, W / 2, H * .5, Math.hypot(W, H) * .56); z.addColorStop(0, 'rgba(14,12,32,0)'); z.addColorStop(1, 'rgba(14,12,32,.3)'); g.fillStyle = z; g.fillRect(0, 0, W, H);
   }
 
-  // ---------- время ----------
-  let last = 0, zzz = 0, shown = '';
-  function step(dt) {
-    clock += dt; world.update(dt); moveCamera(dt);
-    zzz -= dt; if (zzz < 0) { zzz = 1.1; for (const c of world.chars) { const a = anchor(c); if (c.asleep) parts.push({ x: a.x + 14, y: a.y + 10, vx: 8, vy: -24, g: 0, t: 0, life: 1.8, k: 'text', text: 'z', c: '#ffffff', r: 26 }); else if (c.mood === 'scared') parts.push({ x: a.x + 18, y: a.y + 18, vx: 10, vy: -10, g: 90, t: 0, life: .7, k: 'dot', c: '#a9c4cf', r: 6 }); } }
-    for (const p of parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; } parts = parts.filter(p => p.t < p.life);
-  }
-  function hud() {
-    const p = world.phase, line = paused ? 'Пауза' : p === 'end' ? 'Меняются ролями' : world.story, key = line + world.foundCount + '/' + world.nHide;
-    if (key !== shown) { shown = key; $('line').textContent = line; $('pips').innerHTML = Array.from({ length: world.nHide }, (_, i) => `<i class="${i < world.foundCount ? 'on' : ''}"></i>`).join(''); $('pips').setAttribute('aria-label', `Найдено ${world.foundCount} из ${world.nHide}`); }
-    $('bar').style.transform = `scaleX(${Math.max(0, 1 - world.t / (p === 'count' ? TIME.count : p === 'seek' ? TIME.seek : 10))})`;
-  }
-  function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-    if (!paused) { step(dt * S.speed * (world.rays.some(q => q.t < .8) ? .6 : 1)); draw(); } hud(); requestAnimationFrame(frame);
+  function tap(e) {
+    const sx = e.clientX / v.S, sy = e.clientY / v.S; let r = set(1); const x = (sx - r.ox) / r.z - tail(), y = (sy - r.oy) / r.z;
+    if (x > -10 && x < TRAIN && y > -150 && y < 4) { if (x > 3 * CAR + 86) { train.whistle(); sound.fx('whistle'); } else { const i = clamp(Math.floor(x / CAR), 0, 2); train.poke(i); sound.fx(['soft', 'soft', Math.random() < .5 ? 'cat' : 'purr'][i]); } return; }
+    if (lamp && Math.hypot(sx - lamp.x, sy - lamp.y) < lamp.r + 14) { wink = 2.6; sound.fx('star'); return; }
+    const L = scene.land, wet = L.is('bridge', scene.X) > .6, sea = L.is('sea', scene.X) > .6; if ((sea && y > -HORIZON && y < 0) || (wet && y > -HORIZON)) { r = set(1.15); ripples.push({ x: (sx - r.ox) / r.z, y: (sy - r.oy) / r.z, a: 0, fish: y > 20 || Math.random() < .5 }); sound.fx('drop'); return; }
+    if (y > 0) { r = set(1.15); for (let i = 0; i < 9; i++) fly((sx - r.ox) / r.z, (sy - r.oy) / r.z, 90); sound.fx('star'); return; }
+    if (y < -HORIZON) { if (pal.night > .3) { stars.push({ x: sx / v.VW, y: sy / v.VW, a: 0 }); if (stars.length > 14) stars.shift(); } else train.puffs.push({ x: (sx - r.ox) / r.z - tail() - 3 * CAR - 252, y: y + 146, s: 13, a: 0, life: 7, shape: ['heart', 'fish', 'cat', 'star'][Math.random() * 4 | 0], vx: -8, vy: -5 }); sound.fx('star'); return; }
+    sound.fx('soft'); for (let i = 0; i < 5; i++) fly((sx - r.ox) / r.z, y, 70);
   }
 
-  // ---------- касания ----------
-  function hit(e) {
-    const x = (e.clientX - view.X) / view.S, y = (e.clientY - view.Y) / view.S, near = c => { const a = anchor(c); return Math.hypot(x - a.x, (y - a.y - 42) * .8) < Math.max(34, 24 / view.S); };
-    const c = world.chars.filter(near).sort((a, b) => Math.abs(anchor(a).x - x) - Math.abs(anchor(b).x - x))[0], T = world.tramp;
-    const q = world.cubes.find(q => Math.abs(x - q.x) < CUBE.w / 2 + 4 && y < q.y + 4 && y > q.y - CUBE.h);
-    return { what: c || q || (Math.abs(x - T.x) < 60 && y < T.y + 6 && y > T.y - 50 ? T : {}), x, y };
-  }
-  cv.addEventListener('pointerdown', e => { if (paused) { setPause(false); return; } const h = hit(e); world.poke(h.what, h.x, h.y); });
-  cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { const w = hit(e).what; cv.style.cursor = w.look || w.isCube || w.isTramp ? 'pointer' : 'default'; } });
-
-  // ---------- управление ----------
-  function setPause(v) { paused = v; $('pause').classList.toggle('off', v); $('pause').setAttribute('aria-label', v ? 'Продолжить' : 'Пауза'); Sound.run(!v && !document.hidden); }
-  function applySound() { Object.assign(Sound.on, { music: S.music, nature: S.nature, fx: S.fx }); Sound.volume = S.volume / 100; Sound.muted = S.muted; Sound.apply(); $('mute').classList.toggle('off', S.muted); $('mute').setAttribute('aria-label', S.muted ? 'Включить звук' : 'Выключить звук'); }
-  function setMap(id) { if (id === S.map) return; S.map = id; save(); Sound.setMap(id); newWorld(); banner(map().name); press('maps', 'id', id); }
-  const press = (box, key, v) => { for (const b of $(box).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset[key] === String(v)); };
-  const toggleMute = () => { S.muted = !S.muted; applySound(); save(); };
-  const toggleFull = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => banner('Полный экран здесь недоступен')); };
-  $('pause').onclick = () => setPause(!paused); $('mute').onclick = toggleMute;
-  if (document.fullscreenEnabled) $('full').onclick = toggleFull; else $('full').hidden = true;
-  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (!Sound.ctx) { Sound.start(); Sound.run(!paused); } }, true);
-  addEventListener('keydown', e => {
-    if (e.target.matches('input') || $('settings').open || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setPause(!paused); }
-    if (e.code === 'KeyM') toggleMute(); if (e.code === 'KeyF' && document.fullscreenEnabled) toggleFull();
-    const m = MAPS[+e.key - 1]; if (m) setMap(m.id);
-  });
-  document.addEventListener('visibilitychange', () => Sound.run(!document.hidden && !paused));
-
-  // Миниатюры карт рисуются теми же кистями, что и сцена
-  $('maps').innerHTML = MAPS.map(m => `<button data-id="${m.id}"><canvas width="264" height="120"></canvas><span>${m.name}</span></button>`).join('');
-  $('maps').querySelectorAll('button').forEach((b, i) => {
-    const m = MAPS[i], x = b.querySelector('canvas').getContext('2d'), w = new World(m, false, [S.people[0], S.people[1]], 1, 1);
-    x.scale(.34, .34); x.translate(-2, -30); board(x, w, m, { x0: 0, y0: 0, x1: 1000, y1: 700 });
-    for (const wall of w.walls) drawWall(x, wall, m); for (const q of w.cubes) { x.save(); x.translate(q.x, q.y); drawCube(x, m); x.restore(); }
-    b.onclick = () => setMap(m.id);
-  });
-  press('maps', 'id', S.map);
-
-  // ---------- настройки ----------
-  let who = 0; const count = () => S.seek + S.hide;
-  function face(c, l) { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.save(); x.scale(1.6, 1.6); x.translate(40, 103); drawPerson(x, { look: l, dir: { x: 0, y: .2 }, t: 1, seed: 1, lift: 0 }); x.restore(); }
-  function people() {
-    who = Math.min(who, count() - 1);
-    $('faces').replaceChildren(...S.people.slice(0, count()).map((l, i) => { const b = document.createElement('button'), c = layer(128, 172), s = document.createElement('span'); face(c, l); s.textContent = l.name || 'Без имени'; b.append(c, s); b.dataset.i = i; b.onclick = () => { who = i; people(); $('faces').children[i].focus(); }; return b; }));
-    press('faces', 'i', who); const l = S.people[who]; if ($('pname').value !== l.name) $('pname').value = l.name; press('colors', 'c', l.color); press('hats', 'h', l.hat);
-  }
-  function numbers() { $('nseek').value = S.seek; $('nhide').value = S.hide; for (const b of document.querySelectorAll('[data-n]')) { const v = S[b.dataset.n] + +b.dataset.d; b.disabled = v < 1 || v > 5; } }
-  for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { S[b.dataset.n] += +b.dataset.d; numbers(); people(); save(); newWorld(); };
-  const changed = () => { people(); save(); if (paused) draw(); };
-  $('colors').innerHTML = COLORS.map((c, i) => `<button data-c="${c}" style="background:${c}" aria-label="${['Красный', 'Оранжевый', 'Жёлтый', 'Зелёный', 'Бирюзовый', 'Голубой', 'Синий', 'Сиреневый', 'Розовый', 'Коричневый'][i]}"></button>`).join('');
-  $('hats').innerHTML = hatIds.map(h => `<button data-h="${h}">${HATS[h]}</button>`).join('');
-  $('colors').onclick = e => { const c = e.target.dataset.c; if (c) { S.people[who].color = c; changed(); } };
-  $('hats').onclick = e => { const h = e.target.dataset.h; if (h) { S.people[who].hat = h; changed(); } };
-  $('pname').oninput = e => { S.people[who].name = e.target.value.trim(); $('faces').children[who].querySelector('span').textContent = S.people[who].name || 'Без имени'; save(); if (paused) draw(); };
-  const any = a => a[Math.floor(Math.random() * a.length)];
-  $('dice').onclick = () => { Object.assign(S.people[who], { color: any(COLORS), hat: any(hatIds), skin: any(SKINS), hair: any(HAIRS) }); changed(); };
-  $('reset').onclick = () => { defaults().forEach((l, i) => Object.assign(S.people[i], l)); changed(); };
-  $('speed').onclick = e => { const v = +e.target.dataset.v; if (v) { S.speed = v; press('speed', 'v', v); save(); } };
-  $('volume').oninput = e => { S.volume = +e.target.value; if (S.volume) S.muted = false; applySound(); save(); };
-  for (const k of ['music', 'nature', 'fx']) { $('s-' + k).checked = S[k]; $('s-' + k).onchange = e => { S[k] = e.target.checked; applySound(); save(); }; }
-  $('volume').value = S.volume; press('speed', 'v', S.speed);
-  $('open').onclick = () => { if ($('settings').open) $('settings').close(); else { numbers(); people(); $('settings').show(); $('close').focus({ focusVisible: false }); } };
-  $('close').onclick = () => { $('settings').close(); $('open').focus({ focusVisible: false }); };
-  addEventListener('keydown', e => { if (e.key === 'Escape' && $('settings').open) $('close').click(); });
-
-  addEventListener('resize', layout); applySound(); layout(); requestAnimationFrame(frame);
-  // Для проверок: перемотать игру на t секунд
-  window.pryatki = { get world() { return world; }, skip(t) { for (let i = 0; i < t * 30; i++) step(1 / 30); draw(); } };
-}
+  const awake = () => { idle = 0; $('bar').classList.remove('idle'); }, hold = p => { paused = p; $('pause').setAttribute('aria-pressed', p); $('pause').setAttribute('aria-label', p ? 'Продолжить' : 'Пауза'); sound.hold(p); };
+  function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    // Слабое устройство: если кадры долго идут медленно, рисуем чуть менее чётко
+    slow = dt > .026 ? slow + 1 : Math.max(0, slow - 2); if (slow > 70 && quality > .5) { quality *= .8; slow = 0; size(); }
+    if (!paused) { update(dt); draw(); if (started && (idle += dt) > 4) $('bar').classList.add('idle'); } requestAnimationFrame(frame); }
+  cv.addEventListener('pointerdown', e => { if (started && !paused) tap(e); awake(); }); addEventListener('pointermove', awake); addEventListener('keydown', e => { awake(); if (e.code === 'Space' && started && e.target.tagName !== 'BUTTON') { e.preventDefault(); hold(!paused); } });
+  $('go').onclick = () => { started = true; sound.start(); $('intro').classList.add('gone'); $('bar').hidden = false; setTimeout(() => { train.whistle(); sound.fx('whistle'); }, 900); }; $('pause').onclick = () => hold(!paused);
+  for (const k of ['music', 'nature']) { const b = $(k); b.setAttribute('aria-pressed', sound.on[k]); b.onclick = () => { sound.set(k, !sound.on[k]); b.setAttribute('aria-pressed', sound.on[k]); try { localStorage.setItem(KEY, JSON.stringify(sound.on)); } catch {} }; }
+  if (!document.documentElement.requestFullscreen) $('full').hidden = true; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  addEventListener('resize', () => { size(); if (paused) draw(); }); size(); update(0); requestAnimationFrame(frame);
+  // Для проверок: перемотка и постановка кадра
+  window.film = { scene, train, director, sound, cam, v: () => v, update, draw, set: o => { if (o.kind) scene.X = (KINDS.indexOf(o.kind) + .35) * LEN; if (o.t != null) scene.t = o.t; if (o.rain) rain = o.rain; if (o.ev) director.start(o.ev, scene, v); } };
+})();
