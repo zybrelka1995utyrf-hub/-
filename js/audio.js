@@ -74,7 +74,7 @@ const Sound = {
       go: () => [392, 523].forEach((f, i) => this.tone(F, f, { at: i * .16, len: .3, vol: .1, type: 'triangle' })),
       end: () => [523, 659, 587, 784].forEach((f, i) => this.tone(F, f, { at: i * .17, len: .4, vol: .09, type: 'triangle' })),
 slide: () => { H({ len: .9, vol: .2, f: 260, to: 170, q: 2 }); T(92, { len: .8, vol: .1, to: 74, type: 'triangle' }); }, open: () => [440, 659].forEach((f, i) => this.tone(F, f, { at: i * .12, len: .3, vol: .1, type: 'triangle' })),
-      key: () => { for (let i = 0; i < 4; i++) H({ at: i * .11, len: .04, vol: .14, f: 4200, q: 6 }); }, dig: () => H({ len: .2, vol: .2, f: 900, to: 380 }),
+      boing: () => { T(170, { len: .34, vol: .16, to: 420, type: 'triangle' }); T(340, { at: .05, len: .24, vol: .05, to: 620 }); },
     })[type]?.();
   },
 };
