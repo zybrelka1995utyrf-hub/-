@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { PalmAnswers } from '@/engine/palm';
+import type { PalmAnswers, PalmMethod } from '@/engine/palm';
+import type { PalmTrace } from '@/engine/palmVision';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** История ИИ хранится только на телефоне, отдельно для каждого профиля. */
@@ -13,8 +14,11 @@ export interface AiText {
 
 export interface PalmRecord extends AiText {
   id: string;
-  method: 'photo' | 'survey';
+  /** photo — разбор ИИ по фото; auto — линии распознало приложение; survey — разметка по схемам */
+  method: PalmMethod;
   dominant: 'left' | 'right';
+  /** Найденные на фото линии (без самого фото) — чтобы показать схему ваших линий */
+  trace?: PalmTrace;
   /** Разметка линий: по анкете или из ответа ИИ. По ней ладонь входит в общий портрет. */
   answers?: Partial<PalmAnswers>;
 }

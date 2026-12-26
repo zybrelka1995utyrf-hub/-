@@ -6,18 +6,25 @@ import { Accordion, Button, Card, Disclaimer, Eyebrow, H2, P, Row, Screen, Segme
 import { Markdown } from '@/components/ai/Markdown';
 import { AiBadge, DemoNote, fmtAt } from '@/components/ai/AiBadge';
 import { PalmDiagram } from '@/components/ai/PalmDiagram';
+import { PalmLines } from '@/components/ai/PalmLines';
 import { useReading } from '@/hooks/useReading';
 import { latestPalm, newId, useAiHistory, type PalmRecord } from '@/storage/aiHistory';
-import { DEMO_NOTES, errorText, useAi } from '@/lib/ai/AiProvider';
+import { errorText, useAi } from '@/lib/ai/AiProvider';
 import { AiError, streamAi } from '@/lib/ai/client';
 import { buildAiContext } from '@/lib/ai/context';
 import type { Photo } from '@/lib/ai/images';
 import { PhotoButton } from '@/components/PhotoButton';
+import { loadPixels } from '@/lib/palmPixels';
+import { compareHands, detectPalm, toTrace, type PalmDetection, type PalmTrace } from '@/engine/palmVision';
 import { PALM_QUESTIONS, buildPalmReading, isCompletePalm, palmMarkdown, parsePalmMarkup, type PalmAnswers, type PalmKey } from '@/engine/palm';
 import { C, R } from '@/theme';
 
 type Step = 'list' | 'hand' | 'photos' | 'survey' | 'view';
 type Hand = 'left' | 'right';
+type Slot = 'dominant' | 'other';
+type Detect = { busy: true } | { busy: false; d: PalmDetection; trace?: PalmTrace; error?: string };
+
+const methodName = (m: PalmRecord['method']) => (m === 'photo' ? 'Разбор ИИ по фото' : m === 'auto' ? 'Линии распознаны по фото' : 'Разбор по схемам');
 
 const TIPS = [
   'Дневной свет или яркая лампа сбоку, без вспышки',
@@ -48,6 +55,9 @@ export default function PalmScreen() {
   const [note, setNote] = useState<string | undefined>();
   const [viewId, setViewId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
+  const [det, setDet] = useState<{ dominant?: Detect; other?: Detect }>({});
+  /** Линии, найденные на фото, — переходят в разбор, если разметку подтверждают или правят */
+  const [autoTrace, setAutoTrace] = useState<PalmTrace | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -70,6 +80,8 @@ export default function PalmScreen() {
   const reset = () => {
     setPhotos({});
     setAnswers({});
+    setDet({});
+    setAutoTrace(null);
     setEditingId(null);
     setError(null);
     setReshoot(null);
@@ -84,9 +96,54 @@ export default function PalmScreen() {
     reset();
   };
 
-  const took = (slot: 'dominant' | 'other', r: { photo?: Photo; error?: string }) => {
+  const detect = async (slot: Slot, ph: Photo) => {
+    setDet((d) => ({ ...d, [slot]: { busy: true } }));
+    // Даём экрану показать «Ищу линии…», затем считаем
+    await new Promise((res) => setTimeout(res, 30));
+    try {
+      const px = await loadPixels(ph.uri, ph.width, ph.height);
+      const hand = slot === 'dominant' ? dominant : other(dominant);
+      const d = detectPalm(px, { hand });
+      setDet((s) => ({ ...s, [slot]: { busy: false, d, trace: d.ok ? toTrace(d, px.width, px.height) : undefined } }));
+    } catch (e) {
+      const d = detectPalm({ width: 1, height: 1, data: new Uint8Array(4) });
+      setDet((s) => ({ ...s, [slot]: { busy: false, d, error: `Не удалось прочитать фото: ${e instanceof Error ? e.message : String(e)}` } }));
+    }
+  };
+
+  const took = (slot: Slot, r: { photo?: Photo; error?: string }) => {
     setError(r.error ?? null);
-    if (r.photo) setPhotos((p) => ({ ...p, [slot]: r.photo }));
+    if (r.photo) {
+      setPhotos((p) => ({ ...p, [slot]: r.photo }));
+      void detect(slot, r.photo);
+    }
+  };
+
+  const ready = (slot: Slot) => {
+    const x = det[slot];
+    return x && !x.busy && x.d.ok && x.trace ? { d: x.d, trace: x.trace } : null;
+  };
+
+  /** Разметка из распознанных линий; сравнение со второй рукой — если есть её фото */
+  const autoAnswers = (): Partial<PalmAnswers> => {
+    const dm = ready('dominant');
+    if (!dm) return {};
+    const ot = ready('other');
+    const cmp = ot ? compareHands(dm.d, ot.d) : undefined;
+    return { ...dm.d.answers, ...(cmp ? { other: cmp } : {}) };
+  };
+
+  const decode = () => {
+    const dm = ready('dominant');
+    if (!dm) return;
+    const a = autoAnswers();
+    if (!isCompletePalm(a)) {
+      setAnswers(a);
+      setAutoTrace(dm.trace);
+      setStep('survey');
+      return;
+    }
+    save({ text: palmMarkdown(buildPalmReading(a, reading, { dominant, method: 'auto' })), demo: true, method: 'auto', dominant, answers: a, trace: dm.trace });
   };
 
   const analyze = async () => {
@@ -146,7 +203,7 @@ export default function PalmScreen() {
       if (rec) {
         hist.updatePalm(editingId, {
           answers,
-          ...(rec.method === 'survey' ? { text: palmMarkdown(buildPalmReading(answers, reading, { dominant: rec.dominant, method: 'survey' })) } : {}),
+          ...(rec.method !== 'photo' ? { text: palmMarkdown(buildPalmReading(answers, reading, { dominant: rec.dominant, method: rec.method })) } : {}),
         });
       }
       setViewId(editingId);
@@ -154,11 +211,13 @@ export default function PalmScreen() {
       reset();
       return;
     }
-    save({ text: palmMarkdown(buildPalmReading(answers, reading, { dominant, method: 'survey' })), demo: true, method: 'survey', dominant, answers });
+    const method = autoTrace ? 'auto' : 'survey';
+    save({ text: palmMarkdown(buildPalmReading(answers, reading, { dominant, method })), demo: true, method, dominant, answers, ...(autoTrace ? { trace: autoTrace } : {}) });
   };
 
   const answered = PALM_QUESTIONS.filter((q) => answers[q.key]).length;
-  const surveyDone = answered === PALM_QUESTIONS.length;
+  // После распознавания необязательные вопросы (например, холмы) можно пропустить
+  const surveyDone = autoTrace || editingId ? isCompletePalm(answers) : answered === PALM_QUESTIONS.length;
   const photoFor = (k: PalmKey) => (k === 'other' ? photos.other : photos.dominant);
 
   return (
@@ -175,10 +234,9 @@ export default function PalmScreen() {
               линии и холмы и связывает их с вашей картой. Итог входит в общий портрет и в подробную консультацию.
             </P>
             <P small muted>
-              {configured
-                ? 'Сфотографируйте обе ладони — ИИ разберёт линии и форму. Или разметьте линии сами по схемам, глядя на своё фото.'
-                : 'Сфотографируйте ладони и разметьте линии по схемам: фото будет рядом с каждым вопросом. С подключённым ИИ-сервером линии можно разобрать прямо по фото.'}{' '}
-              Фото не сохраняются ни на сервере, ни в телефоне: остаётся только текст разбора.
+              Сфотографируйте ладонь: приложение само найдёт линии, прорисует их цветом прямо на фото и расшифрует каждую. Фото второй руки — по желанию, для
+              сравнения. Если линия определилась неточно, разметку можно поправить по схемам.{configured ? ' Есть и подробный разбор ИИ по фото.' : ''} Распознавание идёт
+              прямо в телефоне. Фото никуда не отправляется и не сохраняется: остаются только найденные линии и текст разбора.
             </P>
             <Button
               title="Новый разбор"
@@ -213,14 +271,14 @@ export default function PalmScreen() {
                   <Row style={{ justifyContent: 'space-between' }}>
                     <View style={{ gap: 2, flex: 1 }}>
                       <Text style={{ color: C.text, fontWeight: '600' }}>
-                        {p.method === 'photo' ? 'По фото' : 'По схемам'} · ведущая {handName(p.dominant)}
+                        {methodName(p.method)} · ведущая {handName(p.dominant)}
                       </Text>
                       <Text style={{ color: C.muted, fontSize: 12 }}>
                         {fmtAt(p.at)}
                         {p.id === inPortraitId ? ' · в общем портрете' : ''}
                       </Text>
                     </View>
-                    <AiBadge demo={p.demo} />
+                    <AiBadge demo={p.demo} label={p.method === 'auto' ? '✋ ФОТО' : undefined} />
                   </Row>
                 </Pressable>
               ))}
@@ -264,15 +322,18 @@ export default function PalmScreen() {
             const ph = photos[slot];
             return (
               <Card key={slot} style={{ gap: 10 }}>
-                <Eyebrow>Фото {i + 1} из 2</Eyebrow>
+                <Eyebrow>{i === 0 ? 'Фото 1 — главное' : 'Фото 2 — по желанию'}</Eyebrow>
                 <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }}>
                   {slot === 'dominant' ? 'Ведущая' : 'Другая'} рука — {handName(hand)}
                 </Text>
                 <Text style={{ color: C.muted, fontSize: 13 }}>{slot === 'dominant' ? 'Что вы создали и развили сами' : 'Что дано от рождения'}</Text>
                 {ph ? (
-                  <Pressable onPress={() => setZoom(ph.uri)} accessibilityRole="imagebutton" accessibilityLabel="Открыть фото крупно">
-                    <Image source={{ uri: ph.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: R.input, backgroundColor: C.bg2 }} contentFit="cover" />
-                  </Pressable>
+                  <PhotoResult
+                    ph={ph}
+                    x={det[slot]}
+                    main={slot === 'dominant'}
+                    onZoom={() => setZoom(ph.uri)}
+                  />
                 ) : (
                   <View style={{ alignItems: 'center', paddingVertical: 8 }}>
                     <PalmDiagram q="other" value="same" size={70} />
@@ -310,19 +371,35 @@ export default function PalmScreen() {
             </Card>
           ) : (
             <>
-              {configured && <Button title="Разбор ИИ по фото" icon="✦" disabled={!photos.dominant || !photos.other} onPress={analyze} />}
               <Button
-                title={configured ? 'Разметить линии самому' : 'Дальше: разметить линии по схемам'}
-                icon={configured ? undefined : '✦'}
-                variant={configured ? 'ghost' : 'primary'}
-                onPress={() => setStep('survey')}
+                title={det.dominant?.busy || det.other?.busy ? 'Ищу линии…' : 'Расшифровать ладонь'}
+                icon="✋"
+                disabled={!ready('dominant') || !!det.other?.busy}
+                onPress={decode}
               />
-              {!configured && (
-                <P small muted>
-                  ИИ-сервер не подключён, поэтому приложение не распознаёт линии на фото само. На следующем шаге ваше фото будет рядом с каждой схемой — сравните и выберите
-                  похожий вариант. Можно продолжить и без фото.
-                </P>
+              {ready('dominant') && (
+                <Button
+                  title="Проверить и поправить линии"
+                  icon="✎"
+                  variant="ghost"
+                  onPress={() => {
+                    setAnswers(autoAnswers());
+                    setAutoTrace(ready('dominant')!.trace);
+                    setStep('survey');
+                  }}
+                />
               )}
+              {configured && <Button title="Подробный разбор ИИ по двум фото" icon="✦" variant="ghost" disabled={!photos.dominant || !photos.other} onPress={analyze} />}
+              <Button
+                title="Разметить линии самому по схемам"
+                variant="ghost"
+                onPress={() => {
+                  setAnswers({});
+                  setAutoTrace(null);
+                  setStep('survey');
+                }}
+              />
+              {!photos.dominant && <P small muted>Сфотографируйте ведущую ладонь — линии появятся на фото сами.</P>}
             </>
           )}
           {error && <P small style={{ color: C.danger }}>{error}</P>}
@@ -338,8 +415,17 @@ export default function PalmScreen() {
               Посмотрите на ладонь ведущей руки{photos.dominant ? ' или на её фото' : ''} и выберите самый похожий вариант в каждом вопросе. Схемы нарисованы для правой руки:
               у левой всё зеркально.
             </P>
-            {!editingId && <DemoNote text={note ?? (configured ? undefined : DEMO_NOTES.not_configured)} />}
+            {autoTrace ? (
+              <Text style={{ color: C.ok, fontSize: 13 }}>✓ Ответы уже выбраны по распознанным линиям. Проверьте их и поправьте, если что-то не так.</Text>
+            ) : (
+              !editingId && note && <DemoNote text={note} />
+            )}
           </Card>
+          {autoTrace && (
+            <Card>
+              <PalmLines trace={autoTrace} uri={photos.dominant?.uri} answers={answers} />
+            </Card>
+          )}
           {PALM_QUESTIONS.map((q, qi) => {
             const ph = photoFor(q.key);
             return (
@@ -350,6 +436,11 @@ export default function PalmScreen() {
                       {qi + 1}. {q.title}
                     </Text>
                     <P small muted>{q.hint}</P>
+                    {autoTrace && !answers[q.key] && (
+                      <Text style={{ color: C.muted, fontSize: 12, fontStyle: 'italic' }}>
+                        {q.key === 'mount' ? 'Холмы по фото не определить — отметьте сами, если хотите.' : 'Не определилось по фото — можно отметить или пропустить.'}
+                      </Text>
+                    )}
                   </View>
                   {ph && (
                     <Pressable onPress={() => setZoom(ph.uri)} accessibilityRole="imagebutton" accessibilityLabel="Открыть фото ладони крупно">
@@ -413,14 +504,20 @@ export default function PalmScreen() {
       {step === 'view' && viewing && (
         <>
           <Card style={{ gap: 14 }}>
-            <AiBadge demo={viewing.demo} at={viewing.at} />
+            <AiBadge demo={viewing.demo} at={viewing.at} label={viewing.method === 'auto' ? '✋ ПО ФОТО' : undefined} />
             <Text style={{ color: C.muted, fontSize: 13 }}>
-              {viewing.method === 'photo' ? 'Разбор ИИ по фото' : 'Разбор по схемам'} · ведущая рука — {handName(viewing.dominant)}
+              {methodName(viewing.method)} · ведущая рука — {handName(viewing.dominant)}
             </Text>
+            {viewing.trace && (
+              <View style={{ gap: 6 }}>
+                <Eyebrow>Ваши линии</Eyebrow>
+                <PalmLines trace={viewing.trace} answers={viewing.answers} />
+              </View>
+            )}
             {viewing.id === inPortraitId && (
               <Text style={{ color: C.ok, fontSize: 13 }}>✓ Этот разбор входит в общий портрет и в подробную консультацию.</Text>
             )}
-            {viewing.method === 'survey' && detailed ? (
+            {viewing.method !== 'photo' && detailed ? (
               detailed.sections.map((s) => (
                 <View key={s.title} style={{ gap: 6 }}>
                   <Text style={{ color: C.goldLight, fontWeight: '700', fontSize: 17 }}>{s.title}</Text>
@@ -495,5 +592,41 @@ export default function PalmScreen() {
         </Pressable>
       </Modal>
     </Screen>
+  );
+}
+
+/** Фото с результатом распознавания: линии поверх фото, ожидание или причина неудачи */
+function PhotoResult({ ph, x, main, onZoom }: { ph: Photo; x?: Detect; main: boolean; onZoom: () => void }) {
+  const ok = x && !x.busy && x.d.ok && x.trace ? { d: x.d, trace: x.trace } : null;
+  return (
+    <View style={{ gap: 8 }}>
+      {ok ? (
+        <PalmLines trace={ok.trace} uri={ph.uri} answers={main ? ok.d.answers : undefined} legend={main} />
+      ) : (
+        <Pressable onPress={onZoom} accessibilityRole="imagebutton" accessibilityLabel="Открыть фото крупно">
+          <Image source={{ uri: ph.uri }} style={{ width: '100%', aspectRatio: (ph.width || 3) / (ph.height || 4), borderRadius: R.input, backgroundColor: C.bg2 }} contentFit="cover" />
+        </Pressable>
+      )}
+      {x?.busy && (
+        <Row gap={8} style={{ alignItems: 'center' }}>
+          <ActivityIndicator color={C.gold} />
+          <Text style={{ color: C.goldLight }}>Ищу ладонь и линии…</Text>
+        </Row>
+      )}
+      {x && !x.busy && !ok && (
+        <View style={{ gap: 4, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.gold }}>
+          <Text style={{ color: C.goldLight, fontWeight: '700' }}>Линии не распознались</Text>
+          <P small>{x.error ?? x.d.reason}</P>
+          <P small muted>Переснимите по советам выше или отметьте линии сами по схемам.</P>
+        </View>
+      )}
+      {ok && !main && <Text style={{ color: C.muted, fontSize: 13 }}>Линии найдены — сравню с ведущей рукой.</Text>}
+      {ok && main && !ok.d.fingersFound && <Text style={{ color: C.muted, fontSize: 12 }}>Пальцы видны не целиком — форму руки лучше проверить в разметке.</Text>}
+      {ok && main && (
+        <Text onPress={onZoom} style={{ color: C.muted, fontSize: 12 }} accessibilityRole="button">
+          Открыть фото без линий ⤢
+        </Text>
+      )}
+    </View>
   );
 }

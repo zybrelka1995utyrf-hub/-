@@ -8,7 +8,7 @@ export const fmtAt = (iso: string) => {
 };
 
 /** Метка источника: «ИИ» или «демо» */
-export function AiBadge({ demo, at }: { demo: boolean; at?: string }) {
+export function AiBadge({ demo, at, label }: { demo: boolean; at?: string; label?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <View
@@ -21,7 +21,7 @@ export function AiBadge({ demo, at }: { demo: boolean; at?: string }) {
           borderColor: demo ? 'rgba(171,164,200,0.4)' : 'rgba(154,127,245,0.5)',
         }}
       >
-        <Text style={{ color: demo ? C.muted : '#CDBEFF', fontSize: 11, fontWeight: '700', letterSpacing: 0.8 }}>{demo ? 'ДЕМО' : '✦ ИИ'}</Text>
+        <Text style={{ color: demo ? C.muted : '#CDBEFF', fontSize: 11, fontWeight: '700', letterSpacing: 0.8 }}>{label ?? (demo ? 'ДЕМО' : '✦ ИИ')}</Text>
       </View>
       {at ? <Text style={{ color: C.faint, fontSize: 12 }}>{fmtAt(at)}</Text> : null}
     </View>

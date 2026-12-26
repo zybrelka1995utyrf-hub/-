@@ -7,7 +7,7 @@ import { ELEMENT_NAMES, MODALITY_NAMES, SIGNS, inSign } from '../data/signs';
 import { HOUSES, PLANETS } from '../data/planets';
 import { NUMBERS, PERSONAL_YEAR, PSYCHO_CELLS, PSYCHO_LINES } from '../data/numbers';
 import { digitSum, reduceMaster } from '../util';
-import { buildPalmReading, type PalmAnswers } from '../palm';
+import { buildPalmReading, type PalmAnswers, type PalmMethod } from '../palm';
 import {
   ASC_IN_SIGN,
   JUPITER_IN_SIGN,
@@ -421,7 +421,7 @@ function psycho(r: Reading): ConsultChapter {
 export interface ConsultPalm {
   answers: PalmAnswers;
   dominant: 'left' | 'right';
-  method: 'photo' | 'survey';
+  method: PalmMethod;
 }
 
 function palmChapter(r: Reading, palm?: ConsultPalm): ConsultChapter | null {

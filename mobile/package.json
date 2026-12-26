@@ -29,6 +29,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "jpeg-js": "^0.4.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -53,7 +54,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "tsx src/engine/tests/astro.test.ts && tsx src/engine/tests/chinese.test.ts && tsx src/engine/tests/misc.test.ts && tsx src/engine/tests/synthesis.test.ts && tsx src/engine/tests/forecast.test.ts && tsx src/engine/tests/stage3.test.ts && tsx src/engine/tests/stage4.test.ts && tsx src/engine/tests/compat.test.ts && tsx src/engine/tests/fengshui.test.ts && tsx src/engine/tests/stage5ai.test.ts && tsx src/engine/tests/polish.test.ts && tsx src/engine/tests/consult.test.ts && tsx src/engine/tests/palm.test.ts",
+    "test": "tsx src/engine/tests/astro.test.ts && tsx src/engine/tests/chinese.test.ts && tsx src/engine/tests/misc.test.ts && tsx src/engine/tests/synthesis.test.ts && tsx src/engine/tests/forecast.test.ts && tsx src/engine/tests/stage3.test.ts && tsx src/engine/tests/stage4.test.ts && tsx src/engine/tests/compat.test.ts && tsx src/engine/tests/fengshui.test.ts && tsx src/engine/tests/stage5ai.test.ts && tsx src/engine/tests/polish.test.ts && tsx src/engine/tests/consult.test.ts && tsx src/engine/tests/palm.test.ts && tsx src/engine/tests/palmVision.test.ts",
     "build:demo": "node scripts/build-demo.mjs",
     "build:netlify": "node scripts/build-demo.mjs dist-demo --root",
     "build:pages": "node scripts/build-demo.mjs dist-pages --base=/sozvezdie"

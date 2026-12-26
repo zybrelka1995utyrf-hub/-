@@ -351,13 +351,15 @@ function signEl(r: Reading, key: PlanetKey): WesternElement | null {
 }
 
 /** Подробный разбор ладони. Без карты — только хиромантия, с картой — плюс перекличка со звёздами. */
-export function buildPalmReading(a: PalmAnswers, r?: Reading, opts: { dominant?: 'left' | 'right'; method?: 'photo' | 'survey' } = {}): PalmReading {
+export type PalmMethod = 'photo' | 'survey' | 'auto';
+
+export function buildPalmReading(a: PalmAnswers, r?: Reading, opts: { dominant?: 'left' | 'right'; method?: PalmMethod } = {}): PalmReading {
   const sections: PalmSection[] = [];
   const dom = opts.dominant === 'left' ? 'левая' : 'правая';
   sections.push({
     title: 'Как читать этот разбор',
     paras: [
-      `Разбор сделан по ведущей руке (у вас это ${dom})${opts.method === 'photo' ? ' по фотографиям' : ''}. Хиромантия — старинная традиция символов, а не наука и не медицина. Читайте её как зеркало для размышлений: что откликается, то и ваше.`,
+      `Разбор сделан по ведущей руке (у вас это ${dom})${opts.method === 'photo' ? ' по фотографиям' : opts.method === 'auto' ? ' по фотографии: линии нашло и разметило само приложение' : ''}. Хиромантия — старинная традиция символов, а не наука и не медицина. Читайте её как зеркало для размышлений: что откликается, то и ваше.`,
       'Линии меняются в течение жизни, особенно на ведущей руке. Поэтому разбор описывает то, каким вы стали к сегодняшнему дню, а не приговор на будущее.',
     ],
   });
